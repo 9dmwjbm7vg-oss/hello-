@@ -41,10 +41,11 @@ pub(crate) enum PlatformId {
     Qoder,
     Trae,
     Workbuddy,
+    OpenCode,
 }
 
 impl PlatformId {
-    pub(crate) fn default_order() -> [Self; 13] {
+    pub(crate) fn default_order() -> [Self; 14] {
         [
             Self::Antigravity,
             Self::Codex,
@@ -59,6 +60,7 @@ impl PlatformId {
             Self::Qoder,
             Self::Trae,
             Self::Workbuddy,
+            Self::OpenCode,
         ]
     }
 
@@ -77,6 +79,7 @@ impl PlatformId {
             crate::modules::tray_layout::PLATFORM_QODER => Some(Self::Qoder),
             crate::modules::tray_layout::PLATFORM_TRAE => Some(Self::Trae),
             crate::modules::tray_layout::PLATFORM_WORKBUDDY => Some(Self::Workbuddy),
+            crate::modules::tray_layout::PLATFORM_OPENCODE => Some(Self::OpenCode),
             _ => None,
         }
     }
@@ -96,6 +99,7 @@ impl PlatformId {
             Self::Qoder => crate::modules::tray_layout::PLATFORM_QODER,
             Self::Trae => crate::modules::tray_layout::PLATFORM_TRAE,
             Self::Workbuddy => crate::modules::tray_layout::PLATFORM_WORKBUDDY,
+            Self::OpenCode => crate::modules::tray_layout::PLATFORM_OPENCODE,
         }
     }
 
@@ -114,6 +118,7 @@ impl PlatformId {
             Self::Qoder => "Qoder",
             Self::Trae => "Trae",
             Self::Workbuddy => "WorkBuddy",
+            Self::OpenCode => "OpenCode",
         }
     }
 
@@ -132,6 +137,7 @@ impl PlatformId {
             Self::Qoder => "qoder",
             Self::Trae => "trae",
             Self::Workbuddy => "workbuddy",
+            Self::OpenCode => "opencode",
         }
     }
 }
@@ -620,6 +626,15 @@ fn get_account_display_info(platform: PlatformId, lang: &str) -> AccountDisplayI
         PlatformId::Qoder => build_qoder_display_info(lang),
         PlatformId::Trae => build_trae_display_info(lang),
         PlatformId::Workbuddy => build_workbuddy_display_info(lang),
+        PlatformId::OpenCode => build_opencode_display_info(lang),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn build_opencode_display_info(_lang: &str) -> AccountDisplayInfo {
+    AccountDisplayInfo {
+        account: "OpenCode".to_string(),
+        quota_lines: vec![],
     }
 }
 

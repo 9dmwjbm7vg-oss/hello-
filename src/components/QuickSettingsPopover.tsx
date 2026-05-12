@@ -133,6 +133,8 @@ interface GeneralConfig {
   workbuddy_quota_alert_threshold: number;
   zed_quota_alert_enabled: boolean;
   zed_quota_alert_threshold: number;
+  opencode_quota_alert_enabled: boolean;
+  opencode_quota_alert_threshold: number;
 }
 
 export type QuickSettingsType =
@@ -148,7 +150,8 @@ export type QuickSettingsType =
   | 'qoder'
   | 'trae'
   | 'workbuddy'
-  | 'zed';
+  | 'zed'
+  | 'opencode';
 
 type QuotaAlertEnabledKey =
   | 'quota_alert_enabled'
@@ -163,7 +166,8 @@ type QuotaAlertEnabledKey =
   | 'qoder_quota_alert_enabled'
   | 'trae_quota_alert_enabled'
   | 'workbuddy_quota_alert_enabled'
-  | 'zed_quota_alert_enabled';
+  | 'zed_quota_alert_enabled'
+  | 'opencode_quota_alert_enabled';
 type QuotaAlertThresholdKey =
   | 'quota_alert_threshold'
   | 'codex_quota_alert_threshold'
@@ -278,6 +282,8 @@ const getCurrentAccountRefreshPlatformForType = (
       return 'workbuddy';
     case 'zed':
       return 'zed';
+    case 'opencode':
+      return 'opencode';
   }
 };
 
@@ -1181,7 +1187,7 @@ export function QuickSettingsPopover({ type }: QuickSettingsPopoverProps) {
     }
   };
 
-  const showAppPathSection = type !== 'gemini';
+  const showAppPathSection = type !== 'gemini' && type !== 'opencode';
 
   const getAppPath = (): string => {
     if (!config) return '';
@@ -1288,6 +1294,8 @@ export function QuickSettingsPopover({ type }: QuickSettingsPopoverProps) {
         return 'workbuddy';
       case 'zed':
         return 'zed';
+      default:
+        return 'antigravity';
     }
   };
 

@@ -193,6 +193,7 @@ const FALLBACK_PLATFORM_SETTINGS_ORDER: Record<PlatformId, number> = {
   trae: 10,
   workbuddy: 11,
   zed: 12,
+  opencode: 13,
 };
 type UpdateCheckSource = 'auto' | 'manual';
 type UpdateCheckFinishedDetail = {
@@ -1541,6 +1542,8 @@ export function SettingsPage() {
         return parseRefresh(traeAutoRefresh) > 0;
       case 'zed':
         return parseRefresh(zedAutoRefresh) > 0;
+      case 'opencode':
+        return false;
     }
   };
 
