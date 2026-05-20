@@ -1,4 +1,8 @@
 export type CodexLocalAccessAddressKind = 'local' | 'lan';
+export type CodexLocalAccessCredentialMode = 'local' | 'custom';
+export type CodexLocalAccessEndpointKind =
+  | CodexLocalAccessAddressKind
+  | 'custom';
 export type CodexLocalAccessScope = 'localhost' | 'lan';
 export type CodexLocalAccessUpstreamProxyMode =
   | 'follow_global_proxy'
@@ -19,6 +23,15 @@ export interface CodexLocalAccessCustomRoutingRule {
   weight: number;
 }
 
+export interface CodexLocalAccessCustomCredential {
+  id: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface CodexLocalAccessCollection {
   enabled: boolean;
   port: number;
@@ -26,6 +39,11 @@ export interface CodexLocalAccessCollection {
   accessScope: CodexLocalAccessScope;
   upstreamProxyMode: CodexLocalAccessUpstreamProxyMode;
   routingStrategy: CodexLocalAccessRoutingStrategy;
+  credentialMode: CodexLocalAccessCredentialMode;
+  customCredentials: CodexLocalAccessCustomCredential[];
+  activeCustomCredentialId?: string | null;
+  customBaseUrl?: string | null;
+  customApiKey?: string | null;
   customRoutingRules: CodexLocalAccessCustomRoutingRule[];
   restrictFreeAccounts: boolean;
   boundOauthAccountId?: string | null;
