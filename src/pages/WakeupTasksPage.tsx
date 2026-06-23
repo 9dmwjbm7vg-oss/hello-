@@ -122,6 +122,7 @@ interface WakeupTask {
 interface WakeupGeneralConfig {
   language?: string;
   theme?: string;
+  reduced_motion_enabled: boolean;
   auto_refresh_minutes: number;
   codex_auto_refresh_minutes?: number;
   close_behavior?: string;
@@ -1958,6 +1959,7 @@ export function WakeupTasksPage({ onNavigate }: WakeupPageProps) {
         await invoke('save_general_config', {
           language: config.language,
           theme: config.theme,
+          reducedMotionEnabled: config.reduced_motion_enabled,
           autoRefreshMinutes: minMinutes,
           codexAutoRefreshMinutes: config.codex_auto_refresh_minutes ?? 10,
           closeBehavior: config.close_behavior || 'ask',

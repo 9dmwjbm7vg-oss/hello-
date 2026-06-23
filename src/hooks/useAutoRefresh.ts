@@ -39,6 +39,7 @@ import {
 interface GeneralConfig {
   language: string;
   theme: string;
+  reduced_motion_enabled: boolean;
   auto_refresh_minutes: number;
   codex_auto_refresh_minutes: number;
   claude_auto_refresh_minutes: number;
@@ -328,6 +329,7 @@ export function useAutoRefresh() {
                   await invoke('save_general_config', {
                     language: config.language,
                     theme: config.theme,
+                    reducedMotionEnabled: config.reduced_motion_enabled,
                     autoRefreshMinutes: 2,
                     codexAutoRefreshMinutes: config.codex_auto_refresh_minutes,
                     claudeAutoRefreshMinutes: config.claude_auto_refresh_minutes,

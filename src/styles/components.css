@@ -809,6 +809,17 @@
   color: var(--text-secondary);
 }
 
+html[data-reduced-motion="true"] .platform-group-switcher-trigger,
+html[data-reduced-motion="true"] .platform-group-switcher-trigger:hover,
+html[data-reduced-motion="true"] .platform-group-switcher-trigger.is-open,
+html[data-reduced-motion="true"] .platform-group-switcher-trigger-caret,
+html[data-reduced-motion="true"] .platform-group-switcher-trigger.is-open .platform-group-switcher-trigger-caret,
+html[data-reduced-motion="true"] .platform-group-switcher-dropdown,
+html[data-reduced-motion="true"] .platform-group-switcher-option,
+html[data-reduced-motion="true"] .platform-group-switcher-action {
+  transform: none !important;
+}
+
 .platform-header-help {
   width: 28px;
   min-width: 28px;

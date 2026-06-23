@@ -59,6 +59,8 @@ pub struct GeneralConfig {
     pub default_terminal: String,
     /// 应用主题: "light", "dark", "system"
     pub theme: String,
+    /// 是否减少界面动画
+    pub reduced_motion_enabled: bool,
     /// 界面缩放比例（WebView Zoom）
     pub ui_scale: f64,
     /// 自动刷新间隔（分钟），-1 表示禁用
@@ -1931,6 +1933,7 @@ pub fn save_network_config(
         language: current.language,
         default_terminal: current.default_terminal,
         theme: current.theme,
+        reduced_motion_enabled: current.reduced_motion_enabled,
         ui_scale: current.ui_scale,
         auto_refresh_minutes: current.auto_refresh_minutes,
         codex_auto_refresh_minutes: current.codex_auto_refresh_minutes,
@@ -2216,6 +2219,7 @@ pub fn get_general_config(app: tauri::AppHandle) -> Result<GeneralConfig, String
         language: user_config.language,
         default_terminal: user_config.default_terminal,
         theme: user_config.theme,
+        reduced_motion_enabled: user_config.reduced_motion_enabled,
         ui_scale: user_config.ui_scale,
         auto_refresh_minutes: user_config.auto_refresh_minutes,
         codex_auto_refresh_minutes: user_config.codex_auto_refresh_minutes,
@@ -2353,6 +2357,7 @@ pub fn save_general_config(
     language: String,
     default_terminal: Option<String>,
     theme: String,
+    reduced_motion_enabled: bool,
     ui_scale: Option<f64>,
     auto_refresh_minutes: i32,
     codex_auto_refresh_minutes: i32,
@@ -2577,6 +2582,7 @@ pub fn save_general_config(
         language: normalized_language.clone(),
         default_terminal: default_terminal.unwrap_or(current.default_terminal),
         theme,
+        reduced_motion_enabled,
         ui_scale: normalized_ui_scale,
         auto_refresh_minutes,
         codex_auto_refresh_minutes,

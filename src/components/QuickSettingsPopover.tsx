@@ -53,6 +53,7 @@ import './QuickSettingsPopover.css';
 interface GeneralConfig {
   language: string;
   theme: string;
+  reduced_motion_enabled: boolean;
   ui_scale: number;
   auto_refresh_minutes: number;
   codex_auto_refresh_minutes: number;
@@ -828,6 +829,7 @@ export function QuickSettingsPopover({ type }: QuickSettingsPopoverProps) {
         await invoke('save_general_config', {
           language: merged.language,
           theme: merged.theme,
+          reducedMotionEnabled: merged.reduced_motion_enabled,
           uiScale: merged.ui_scale,
           autoRefreshMinutes: merged.auto_refresh_minutes,
           codexAutoRefreshMinutes: merged.codex_auto_refresh_minutes,
