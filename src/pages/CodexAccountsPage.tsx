@@ -23,7 +23,6 @@ import {
   Check,
   Play,
   RotateCw,
-  Repeat,
   CircleAlert,
   Info,
   Rows3,
@@ -90,12 +89,16 @@ import {
   getCodexPlanFilterKey,
   getCodexSubscriptionPresentation,
   hasCodexAccountName,
+  formatCodexResetTime,
+  formatCodexResetTimeAbsolute,
   isCodexApiKeyAccount,
   isCodexChatCompletionsApiKeyAccount,
   isCodexNewApiAccount,
   isCodexTeamLikePlan,
   type CodexApiProviderMode,
   type CodexQuotaErrorInfo,
+  type CodexResetCredit,
+  type CodexResetCreditsSnapshot,
 } from "../types/codex";
 import { filterCodexLocalAccessAccountIds } from "../utils/codexLocalAccessAccounts";
 import { isBlockingCodexQuotaError } from "../utils/codexQuotaError";
@@ -793,6 +796,26 @@ function getDefaultApiProviderPresetId(
   return sponsorTemplates[0]?.id ?? DEFAULT_CODEX_API_PROVIDER_ID;
 }
 
+function resolveApiProviderPresetDefaults(
+  providerId: string,
+  sponsorTemplates: SponsorApiProviderTemplate[],
+): { baseUrl: string; providerName: string } {
+  const sponsorTemplate = sponsorTemplates.find(
+    (template) => template.id === providerId,
+  );
+  if (sponsorTemplate) {
+    return {
+      baseUrl: sponsorTemplate.baseUrl,
+      providerName: sponsorTemplate.name,
+    };
+  }
+  const preset = findCodexApiProviderPresetById(providerId);
+  return {
+    baseUrl: preset?.baseUrls[0] ?? DEFAULT_CODEX_API_BASE_URL,
+    providerName: "",
+  };
+}
+
 export function CodexAccountsPage() {
   const sponsorModule = useSponsorStore((state) => state.state.sponsorModule);
   const fetchSponsorState = useSponsorStore((state) => state.fetchState);
@@ -881,6 +904,22 @@ export function CodexAccountsPage() {
   );
   const [refreshingSubscriptionAccountId, setRefreshingSubscriptionAccountId] =
     useState<string | null>(null);
+  const [resettingResetCreditAccountId, setResettingResetCreditAccountId] =
+    useState<string | null>(null);
+  const [resetCreditConfirmAccountId, setResetCreditConfirmAccountId] =
+    useState<string | null>(null);
+  const [resetCreditConfirmSnapshot, setResetCreditConfirmSnapshot] =
+    useState<CodexResetCreditsSnapshot | null>(null);
+  const [resetCreditConfirmLoading, setResetCreditConfirmLoading] =
+    useState(false);
+  const resetCreditConfirmRequestSeqRef = useRef(0);
+  const [resetCreditConfirmActionLocked, setResetCreditConfirmActionLocked] =
+    useState(false);
+  const {
+    message: resetCreditConfirmError,
+    scrollKey: resetCreditConfirmErrorScrollKey,
+    set: setResetCreditConfirmError,
+  } = useModalErrorState();
   const [removingGroupAccountIds, setRemovingGroupAccountIds] = useState<
     Set<string>
   >(new Set());
@@ -1153,6 +1192,7 @@ export function CodexAccountsPage() {
   } = page;
   const [isAllFilteredSelected, setIsAllFilteredSelected] = useState(false);
 
+  const reauthTargetAccountId = reauthTargetAccount?.id?.trim() ?? "";
   const reauthTargetEmail = reauthTargetAccount?.email?.trim() ?? "";
   const [batchImportOpen, setBatchImportOpen] = useState(false);
   const [batchImportSessionId, setBatchImportSessionId] = useState<
@@ -1998,12 +2038,11 @@ export function CodexAccountsPage() {
     setApiSwitchNoticeRepairResult(null);
     setApiSwitchNoticeRepairRunId(runId);
     setApiSwitchNoticeRepairProgress(
-      buildCodexSessionVisibilityInitialProgress("quick", runId),
+      buildCodexSessionVisibilityInitialProgress(runId),
     );
     try {
       const summary =
         await codexInstanceService.repairSessionVisibilityAcrossInstances(
-          "quick",
           runId,
         );
       if (apiSwitchNoticeRepairSeqRef.current === repairSeq) {
@@ -2017,7 +2056,7 @@ export function CodexAccountsPage() {
                 stage: "done",
                 percent: 100,
               }
-            : buildCodexSessionVisibilityInitialProgress("quick", runId),
+            : buildCodexSessionVisibilityInitialProgress(runId),
         );
         apiSwitchNoticeAutoCloseTimerRef.current = window.setTimeout(() => {
           if (apiSwitchNoticeRepairSeqRef.current !== repairSeq) return;
@@ -2142,6 +2181,276 @@ export function CodexAccountsPage() {
     updateAccountAppSpeed,
   } = store;
   const localAccessCollection = localAccessState?.collection ?? null;
+
+  const getResetCreditsAvailable = useCallback((account: CodexAccount) => {
+    const value = account.quota?.reset_credits_available;
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  }, []);
+
+  const isAvailableResetCredit = useCallback((credit: CodexResetCredit) => {
+    const normalizedStatus = (credit.status || credit.raw_status || "available")
+      .trim()
+      .toLowerCase();
+    if (
+      normalizedStatus === "redeemed" ||
+      normalizedStatus === "used" ||
+      normalizedStatus === "consumed" ||
+      normalizedStatus === "expired"
+    ) {
+      return false;
+    }
+    return !(
+      typeof credit.expires_at === "number" &&
+      Number.isFinite(credit.expires_at) &&
+      credit.expires_at <= Math.floor(Date.now() / 1000)
+    );
+  }, []);
+
+  const getResetCreditDetails = useCallback((account: CodexAccount) => {
+    return Array.isArray(account.quota?.reset_credits)
+      ? account.quota.reset_credits
+      : [];
+  }, []);
+
+  const getResetCreditNextExpiresAt = useCallback(
+    (account: CodexAccount) => {
+      const explicit = account.quota?.reset_credits_next_expires_at;
+      if (typeof explicit === "number" && Number.isFinite(explicit)) {
+        return explicit;
+      }
+
+      const next = getResetCreditDetails(account)
+        .filter(isAvailableResetCredit)
+        .map((credit) => credit.expires_at)
+        .filter(
+          (value): value is number =>
+            typeof value === "number" && Number.isFinite(value),
+        )
+        .sort((a, b) => a - b)[0];
+      return next ?? null;
+    },
+    [getResetCreditDetails, isAvailableResetCredit],
+  );
+
+  const formatResetCreditTime = useCallback(
+    (timestamp: number | null | undefined) => {
+      return timestamp
+        ? formatCodexResetTime(timestamp, t)
+        : t("codex.quota.resetCreditTimeUnknown", "时间未知");
+    },
+    [t],
+  );
+
+  const formatResetCreditAbsoluteTime = useCallback(
+    (timestamp: number | null | undefined) => {
+      return timestamp
+        ? formatCodexResetTimeAbsolute(timestamp)
+        : t("codex.quota.resetCreditTimeUnknown", "时间未知");
+    },
+    [t],
+  );
+
+  const getResetCreditStatusLabel = useCallback(
+    (credit: CodexResetCredit) => {
+      const normalizedStatus = (credit.status || credit.raw_status || "")
+        .trim()
+        .toLowerCase();
+      if (
+        normalizedStatus === "redeemed" ||
+        normalizedStatus === "used" ||
+        normalizedStatus === "consumed"
+      ) {
+        return t("codex.quota.resetCreditStatusRedeemed", "已使用");
+      }
+      if (normalizedStatus === "available") {
+        return isAvailableResetCredit(credit)
+          ? t("codex.quota.resetCreditStatusAvailable", "可用")
+          : t("codex.quota.resetCreditStatusExpired", "已过期");
+      }
+      if (normalizedStatus === "expired") {
+        return t("codex.quota.resetCreditStatusExpired", "已过期");
+      }
+      if (!isAvailableResetCredit(credit)) {
+        return t("codex.quota.resetCreditStatusExpired", "已过期");
+      }
+      return (
+        credit.raw_status ||
+        credit.status ||
+        t("codex.quota.resetCreditStatusUnknown", "未知")
+      );
+    },
+    [isAvailableResetCredit, t],
+  );
+
+  const getResetCreditStatusTone = useCallback(
+    (credit: CodexResetCredit) => {
+      const normalizedStatus = (credit.status || credit.raw_status || "")
+        .trim()
+        .toLowerCase();
+      if (normalizedStatus === "available" && isAvailableResetCredit(credit)) {
+        return "is-available";
+      }
+      if (
+        normalizedStatus === "redeemed" ||
+        normalizedStatus === "used" ||
+        normalizedStatus === "consumed"
+      ) {
+        return "is-redeemed";
+      }
+      if (normalizedStatus === "expired" || !isAvailableResetCredit(credit)) {
+        return "is-expired";
+      }
+      return "is-unknown";
+    },
+    [isAvailableResetCredit],
+  );
+
+  const buildResetCreditsTitle = useCallback(
+    (account: CodexAccount, availableCount: number) => {
+      if (availableCount <= 0) {
+        return t("codex.quota.resetCreditNoCredits", "没有可用的主动重置次数");
+      }
+
+      const nextExpiresAt = getResetCreditNextExpiresAt(account);
+      if (nextExpiresAt) {
+        return t("codex.quota.resetCreditsTitleWithExpiry", {
+          count: availableCount,
+          time: formatResetCreditTime(nextExpiresAt),
+          defaultValue:
+            "可用于重置当前 5 小时窗口的剩余次数：{{count}}，最近到期：{{time}}",
+        });
+      }
+
+      return t("codex.quota.resetCreditsTitle", {
+        count: availableCount,
+      });
+    },
+    [formatResetCreditTime, getResetCreditNextExpiresAt, t],
+  );
+
+  const resetCreditConfirmAccount = useMemo(
+    () =>
+      resetCreditConfirmAccountId
+        ? accounts.find((account) => account.id === resetCreditConfirmAccountId) ??
+          null
+        : null,
+    [accounts, resetCreditConfirmAccountId],
+  );
+
+  const resetCreditConfirmAvailableCount =
+    resetCreditConfirmSnapshot?.available_count ??
+    (resetCreditConfirmAccount
+      ? getResetCreditsAvailable(resetCreditConfirmAccount)
+      : null);
+  const resetCreditConfirmCredits = resetCreditConfirmSnapshot?.credits ?? [];
+  const resetCreditConfirmNextExpiresAt =
+    resetCreditConfirmSnapshot?.next_expires_at ?? null;
+  const isResetCreditConfirmSubmitting = resetCreditConfirmAccount
+    ? resettingResetCreditAccountId === resetCreditConfirmAccount.id
+    : false;
+
+  const loadResetCreditConfirmSnapshot = useCallback(
+    async (accountId: string) => {
+      const requestSeq = resetCreditConfirmRequestSeqRef.current + 1;
+      resetCreditConfirmRequestSeqRef.current = requestSeq;
+      setResetCreditConfirmLoading(true);
+      setResetCreditConfirmSnapshot(null);
+
+      try {
+        const snapshot = await codexService.getCodexResetCredits(accountId);
+        if (resetCreditConfirmRequestSeqRef.current !== requestSeq) return;
+        setResetCreditConfirmSnapshot({
+          available_count: snapshot.available_count,
+          credits: Array.isArray(snapshot.credits) ? snapshot.credits : [],
+          next_expires_at: snapshot.next_expires_at,
+        });
+      } catch (error) {
+        if (resetCreditConfirmRequestSeqRef.current !== requestSeq) return;
+        setResetCreditConfirmError(
+          t("codex.quota.resetCreditRecordsLoadFailed", {
+            error: String(error).replace(/^Error:\s*/, ""),
+          }),
+        );
+      } finally {
+        if (resetCreditConfirmRequestSeqRef.current === requestSeq) {
+          setResetCreditConfirmLoading(false);
+        }
+      }
+    },
+    [setResetCreditConfirmError, t],
+  );
+
+  const openResetCreditConfirmModal = useCallback(
+    (account: CodexAccount) => {
+      setResetCreditConfirmError(null);
+      setResetCreditConfirmActionLocked(false);
+      setResetCreditConfirmSnapshot(null);
+      setResetCreditConfirmAccountId(account.id);
+      void loadResetCreditConfirmSnapshot(account.id);
+    },
+    [loadResetCreditConfirmSnapshot, setResetCreditConfirmError],
+  );
+
+  const closeResetCreditConfirmModal = useCallback(() => {
+    if (resettingResetCreditAccountId) return;
+    resetCreditConfirmRequestSeqRef.current += 1;
+    setResetCreditConfirmAccountId(null);
+    setResetCreditConfirmSnapshot(null);
+    setResetCreditConfirmLoading(false);
+    setResetCreditConfirmActionLocked(false);
+    setResetCreditConfirmError(null);
+  }, [resettingResetCreditAccountId, setResetCreditConfirmError]);
+
+  const handleConfirmConsumeResetCredit = useCallback(async () => {
+    const account = resetCreditConfirmAccount;
+    if (!account) return;
+
+    const availableCount = resetCreditConfirmAvailableCount;
+    if (availableCount == null || availableCount <= 0) {
+      setResetCreditConfirmError(
+        t("codex.quota.resetCreditNoCredits", "没有可用的主动重置次数"),
+      );
+      return;
+    }
+
+    setResetCreditConfirmError(null);
+    setResetCreditConfirmActionLocked(false);
+    setResettingResetCreditAccountId(account.id);
+
+    try {
+      await codexService.consumeCodexResetCredit(account.id);
+      try {
+        await refreshQuota(account.id);
+        setMessage({
+          text: t("codex.quota.resetCreditConsumed", "已重置 5 小时额度"),
+        });
+        setResetCreditConfirmAccountId(null);
+      } catch (error) {
+        setResetCreditConfirmActionLocked(true);
+        setResetCreditConfirmError(
+          t("codex.quota.resetCreditRefreshAfterConsumeFailed", {
+            error: String(error).replace(/^Error:\s*/, ""),
+          }),
+        );
+      }
+    } catch (error) {
+      setResetCreditConfirmError(
+        t("codex.quota.resetCreditFailed", {
+          error: String(error).replace(/^Error:\s*/, ""),
+        }),
+      );
+      return;
+    } finally {
+      setResettingResetCreditAccountId(null);
+    }
+  }, [
+    refreshQuota,
+    resetCreditConfirmAccount,
+    resetCreditConfirmAvailableCount,
+    setMessage,
+    setResetCreditConfirmError,
+    t,
+  ]);
 
   const handleRefreshSubscriptionInfo = useCallback(
     async (accountId: string) => {
@@ -2408,6 +2717,10 @@ export function CodexAccountsPage() {
     useState("");
   const [oauthBindingSaving, setOauthBindingSaving] = useState(false);
   const [oauthBindingAutoSwitch, setOauthBindingAutoSwitch] = useState(false);
+  const [
+    oauthBindingUseLocalGateway,
+    setOauthBindingUseLocalGateway,
+  ] = useState(false);
   const [oauthBindingSearchQuery, setOauthBindingSearchQuery] = useState("");
   const [oauthBindingFilterTypes, setOauthBindingFilterTypes] = useState<
     string[]
@@ -2653,6 +2966,7 @@ export function CodexAccountsPage() {
       setOauthBindingAccountId(null);
       setOauthBindingSelectedAccountId("");
       setOauthBindingAutoSwitch(false);
+      setOauthBindingUseLocalGateway(false);
       setOauthBindingSearchQuery("");
       setOauthBindingFilterTypes([]);
       setOauthBindingTagFilter([]);
@@ -2663,6 +2977,7 @@ export function CodexAccountsPage() {
       setOauthBindingAccountId(null);
       setOauthBindingSelectedAccountId("");
       setOauthBindingAutoSwitch(false);
+      setOauthBindingUseLocalGateway(false);
       setOauthBindingSearchQuery("");
       setOauthBindingFilterTypes([]);
       setOauthBindingTagFilter([]);
@@ -2887,15 +3202,19 @@ export function CodexAccountsPage() {
       if (!pendingApiKeyFunCodexPrefillRef.current) {
         apiKeyFunPrefillModelCatalogRef.current = null;
       }
+      const defaultProvider = resolveApiProviderPresetDefaults(
+        defaultApiProviderPresetId,
+        sponsorApiProviderTemplates,
+      );
       setApiKeyInput("");
       setApiKeyInputVisible(false);
-      setApiBaseUrlInput(DEFAULT_CODEX_API_BASE_URL);
+      setApiBaseUrlInput(defaultProvider.baseUrl);
       setApiProviderPresetId(defaultApiProviderPresetId);
       setManagedProviderId("");
       setManagedProviderApiKeyId("");
-      setNewManagedProviderNameInput("");
+      setNewManagedProviderNameInput(defaultProvider.providerName);
     }
-  }, [defaultApiProviderPresetId, showAddModal]);
+  }, [defaultApiProviderPresetId, showAddModal, sponsorApiProviderTemplates]);
 
   useEffect(() => {
     if (showAddModal && addTab === "apikey") {
@@ -2907,20 +3226,40 @@ export function CodexAccountsPage() {
     if (!showAddModal || addTab !== "apikey") {
       return;
     }
-    setApiProviderPresetId((current) => {
-      if (sponsorApiProviderTemplates.length === 0) {
-        return current;
-      }
-      if (current === DEFAULT_CODEX_API_PROVIDER_ID || !current.trim()) {
-        return defaultApiProviderPresetId;
-      }
-      return current;
-    });
+    if (sponsorApiProviderTemplates.length === 0) {
+      return;
+    }
+    const shouldUseDefaultProvider =
+      apiProviderPresetId === DEFAULT_CODEX_API_PROVIDER_ID ||
+      !apiProviderPresetId.trim();
+    const nextProviderPresetId = shouldUseDefaultProvider
+      ? defaultApiProviderPresetId
+      : apiProviderPresetId;
+    const shouldSyncSponsorDefaults =
+      shouldUseDefaultProvider ||
+      (sponsorApiProviderTemplates.some(
+        (template) => template.id === nextProviderPresetId,
+      ) &&
+        normalizeHttpBaseUrl(apiBaseUrlInput) ===
+          normalizeHttpBaseUrl(DEFAULT_CODEX_API_BASE_URL));
+    if (apiProviderPresetId !== nextProviderPresetId) {
+      setApiProviderPresetId(nextProviderPresetId);
+    }
+    if (shouldSyncSponsorDefaults) {
+      const defaultProvider = resolveApiProviderPresetDefaults(
+        nextProviderPresetId,
+        sponsorApiProviderTemplates,
+      );
+      setApiBaseUrlInput(defaultProvider.baseUrl);
+      setNewManagedProviderNameInput(defaultProvider.providerName);
+    }
   }, [
     addTab,
+    apiBaseUrlInput,
+    apiProviderPresetId,
     defaultApiProviderPresetId,
     showAddModal,
-    sponsorApiProviderTemplates.length,
+    sponsorApiProviderTemplates,
   ]);
 
   useEffect(() => {
@@ -3140,7 +3479,10 @@ export function CodexAccountsPage() {
         setAddMessage(t("codex.oauth.exchanging", "正在交换令牌..."));
         oauthCompletingRef.current = true;
         try {
-          await codexService.completeCodexOAuthLogin(loginId);
+          await codexService.completeCodexOAuthLogin(
+            loginId,
+            reauthTargetAccountId || null,
+          );
           await completeOauthSuccess();
         } catch (e) {
           completeOauthError(e, true);
@@ -3189,6 +3531,7 @@ export function CodexAccountsPage() {
   }, [
     completeOauthError,
     completeOauthSuccess,
+    reauthTargetAccountId,
     t,
     setAddStatus,
     setAddMessage,
@@ -3389,7 +3732,10 @@ export function CodexAccountsPage() {
       setAddStatus("loading");
       setAddMessage(t("codex.oauth.exchanging", "正在交换令牌..."));
       tokenExchangeStarted = true;
-      await codexService.completeCodexOAuthLogin(loginId);
+      await codexService.completeCodexOAuthLogin(
+        loginId,
+        reauthTargetAccountId || null,
+      );
       await completeOauthSuccess();
     } catch (e) {
       completeOauthError(e, tokenExchangeStarted);
@@ -3410,7 +3756,10 @@ export function CodexAccountsPage() {
     setAddMessage(t("codex.oauth.exchanging", "正在交换令牌..."));
     oauthCompletingRef.current = true;
     try {
-      await codexService.completeCodexOAuthLogin(loginId);
+      await codexService.completeCodexOAuthLogin(
+        loginId,
+        reauthTargetAccountId || null,
+      );
       await completeOauthSuccess();
     } catch (e) {
       completeOauthError(e, true);
@@ -3437,6 +3786,7 @@ export function CodexAccountsPage() {
     setOauthBindingAccountId(null);
     setOauthBindingSelectedAccountId("");
     setOauthBindingAutoSwitch(false);
+    setOauthBindingUseLocalGateway(false);
     setOauthBindingSearchQuery("");
     setOauthBindingFilterTypes([]);
     setOauthBindingTagFilter([]);
@@ -3447,6 +3797,44 @@ export function CodexAccountsPage() {
     if (oauthBindingSaving) return;
     resetOAuthBindingModal();
   }, [oauthBindingSaving, resetOAuthBindingModal]);
+
+  const handleOAuthBindingLocalGatewayToggle = useCallback(
+    async (checked: boolean) => {
+      if (!checked) {
+        setOauthBindingUseLocalGateway(false);
+        return;
+      }
+      const isLocalAccessBinding = oauthBindingTargetKind === "local_access";
+      const confirmed = await confirmDialog(
+        isLocalAccessBinding
+          ? t(
+              "codex.localAccess.oauthBinding.imageGenerationConfirm.message",
+              "开启后，API 服务会在本地网关转发普通文本对话前移除 image_generation 工具声明，避免部分供应商报 “Image generation is not enabled”；不会删除 gpt-image 等生图模型。是否继续？",
+            )
+          : t(
+              "codex.api.oauthBinding.localGatewayConfirm.message",
+              "开启后，该 API Key 账号绑定 OAuth 后的普通文本对话会走本地网关，并在转发前移除 image_generation 工具声明，避免部分供应商报 “Image generation is not enabled”；不会删除 gpt-image 等生图模型。是否继续？",
+            ),
+        {
+          title: isLocalAccessBinding
+            ? t(
+                "codex.localAccess.oauthBinding.imageGenerationConfirm.title",
+                "禁用 image_generation 能力",
+              )
+            : t(
+                "codex.api.oauthBinding.localGatewayConfirm.title",
+                "禁用 image_generation 能力",
+              ),
+          okLabel: t("common.confirm", "确认"),
+          cancelLabel: t("common.cancel", "取消"),
+        },
+      );
+      if (confirmed) {
+        setOauthBindingUseLocalGateway(true);
+      }
+    },
+    [oauthBindingTargetKind, t],
+  );
 
   const openOAuthBindingModal = useCallback(
     (account: CodexAccount, options?: { autoSwitch?: boolean }) => {
@@ -3460,6 +3848,9 @@ export function CodexAccountsPage() {
           : "",
       );
       setOauthBindingAutoSwitch(options?.autoSwitch ?? false);
+      setOauthBindingUseLocalGateway(
+        Boolean(account.bound_oauth_use_local_gateway),
+      );
       setOauthBindingSearchQuery("");
       setOauthBindingFilterTypes([]);
       setOauthBindingTagFilter([]);
@@ -3483,6 +3874,9 @@ export function CodexAccountsPage() {
           : "",
       );
       setOauthBindingAutoSwitch(options?.autoSwitch ?? false);
+      setOauthBindingUseLocalGateway(
+        localAccessCollection?.imageGenerationMode === "images_only",
+      );
       setOauthBindingSearchQuery("");
       setOauthBindingFilterTypes([]);
       setOauthBindingTagFilter([]);
@@ -3491,6 +3885,7 @@ export function CodexAccountsPage() {
     [
       boundLocalAccessOAuthAccount,
       isOAuthBindingEligibleAccount,
+      localAccessCollection?.imageGenerationMode,
       setOauthBindingError,
     ],
   );
@@ -3656,12 +4051,14 @@ export function CodexAccountsPage() {
         const nextState =
           await codexLocalAccessService.updateCodexLocalAccessBoundOAuthAccount(
             selectedOAuthBindingAccount.id,
+            oauthBindingUseLocalGateway,
           );
         setLocalAccessState(nextState);
       } else if (oauthBindingAccount) {
         await updateApiKeyBoundOAuthAccount(
           oauthBindingAccount.id,
           selectedOAuthBindingAccount.id,
+          oauthBindingUseLocalGateway,
         );
       }
       setMessage({
@@ -3689,6 +4086,7 @@ export function CodexAccountsPage() {
     oauthBindingAccount,
     oauthBindingAutoSwitch,
     oauthBindingTargetKind,
+    oauthBindingUseLocalGateway,
     isOAuthBindingEligibleAccount,
     selectedOAuthBindingAccount,
     setMessage,
@@ -3714,7 +4112,7 @@ export function CodexAccountsPage() {
           );
         setLocalAccessState(nextState);
       } else if (oauthBindingAccount) {
-        await updateApiKeyBoundOAuthAccount(oauthBindingAccount.id, null);
+        await updateApiKeyBoundOAuthAccount(oauthBindingAccount.id, null, false);
       }
       setMessage({
         text: t("codex.api.oauthBinding.clearSuccess", "OAuth 绑定已解除"),
@@ -7630,6 +8028,45 @@ export function CodexAccountsPage() {
     [],
   );
 
+  const renderResetCreditControls = (account: CodexAccount) => {
+    if (isCodexApiKeyAccount(account)) return null;
+
+    const creditDetails = getResetCreditDetails(account);
+    const availableCount = getResetCreditsAvailable(account);
+    if (availableCount == null && creditDetails.length === 0) return null;
+
+    const displayCount =
+      availableCount ??
+      creditDetails.filter(isAvailableResetCredit).length;
+    const isResetting = resettingResetCreditAccountId === account.id;
+    const isDisabled = isResetting;
+    const titleText =
+      displayCount > 0
+        ? buildResetCreditsTitle(account, displayCount)
+        : t("codex.quota.resetCreditDetailsTitle", "重置次数明细");
+
+    return (
+      <div className="codex-reset-credit-row inline">
+        <button
+          type="button"
+          className={`codex-reset-credit-pill ${
+            displayCount > 0 ? "is-available" : "is-unavailable"
+          }`}
+          onClick={() => openResetCreditConfirmModal(account)}
+          disabled={isDisabled}
+          title={titleText}
+        >
+          {isResetting ? (
+            <RefreshCw size={13} className="loading-spinner" />
+          ) : (
+            <RotateCw size={13} />
+          )}
+          {t("codex.quota.resetCredits", { count: displayCount })}
+        </button>
+      </div>
+    );
+  };
+
   // ─── Render helpers ──────────────────────────────────────────────────
 
   const renderCompactRows = (
@@ -7849,6 +8286,7 @@ export function CodexAccountsPage() {
       const isSubscriptionRefreshPending =
         refreshingSubscriptionAccountId === account.id ||
         refreshing === account.id;
+      const resetCreditControls = renderResetCreditControls(account);
       return (
         <div
           key={groupKey ? `${groupKey}-${account.id}` : account.id}
@@ -7914,7 +8352,8 @@ export function CodexAccountsPage() {
           </div>
           {(meta.accountContextText ||
             isInLocalAccess ||
-            (!isApiKeyAccount && account.account_note?.trim())) && (
+            (!isApiKeyAccount && account.account_note?.trim()) ||
+            resetCreditControls) && (
             <div className="account-sub-line">
               {meta.accountContextText && (
                 <span
@@ -7930,6 +8369,7 @@ export function CodexAccountsPage() {
                 </span>
               )}
               {!isApiKeyAccount && renderAccountNoteButton(account)}
+              {resetCreditControls}
             </div>
           )}
           {!isApiKeyAccount && (
@@ -8143,15 +8583,13 @@ export function CodexAccountsPage() {
                     <Database size={14} />
                   </button>
                 )}
-                {!isApiKeyAccount && !isNewApiAccount && (
-                  <button
-                    className="card-action-btn"
-                    onClick={() => openTagModal(account.id)}
-                    title={t("accounts.editTags", "编辑标签")}
-                  >
-                    <Tag size={14} />
-                  </button>
-                )}
+                <button
+                  className="card-action-btn"
+                  onClick={() => openTagModal(account.id)}
+                  title={t("accounts.editTags", "编辑标签")}
+                >
+                  <Tag size={14} />
+                </button>
                 {!isApiKeyAccount && !isNewApiAccount && (
                   <button
                     className={`card-action-btn ${account.account_note?.trim() ? "active" : ""}`}
@@ -8163,15 +8601,6 @@ export function CodexAccountsPage() {
                     aria-label={t("codex.accountNote.title", "账号备注")}
                   >
                     <FileText size={14} />
-                  </button>
-                )}
-                {isSponsorApiKeyAccount && (
-                  <button
-                    className="card-action-btn"
-                    onClick={() => openQuickSwitchProviderModal(account)}
-                    title={t("codex.quickSwitch.action", "快速切换供应商")}
-                  >
-                    <Repeat size={14} />
                   </button>
                 )}
                 {isApiKeyAccount && !isNewApiAccount && (
@@ -9163,6 +9592,7 @@ export function CodexAccountsPage() {
       const isSubscriptionRefreshPending =
         refreshingSubscriptionAccountId === account.id ||
         refreshing === account.id;
+      const resetCreditControls = renderResetCreditControls(account);
       return (
         <tr
           key={groupKey ? `${groupKey}-${account.id}` : account.id}
@@ -9217,7 +9647,8 @@ export function CodexAccountsPage() {
               </div>
               {(meta.accountContextText ||
                 isInLocalAccess ||
-                (!isApiKeyAccount && account.account_note?.trim())) && (
+                (!isApiKeyAccount && account.account_note?.trim()) ||
+                resetCreditControls) && (
                 <div className="account-sub-line codex-account-meta-inline">
                   {meta.accountContextText && (
                     <span
@@ -9233,6 +9664,7 @@ export function CodexAccountsPage() {
                     </span>
                   )}
                   {!isApiKeyAccount && renderAccountNoteButton(account)}
+                  {resetCreditControls}
                 </div>
               )}
               {!isApiKeyAccount && (
@@ -9455,15 +9887,13 @@ export function CodexAccountsPage() {
                   <Database size={14} />
                 </button>
               )}
-              {!isApiKeyAccount && !isNewApiAccount && (
-                <button
-                  className="action-btn"
-                  onClick={() => openTagModal(account.id)}
-                  title={t("accounts.editTags", "编辑标签")}
-                >
-                  <Tag size={14} />
-                </button>
-              )}
+              <button
+                className="action-btn"
+                onClick={() => openTagModal(account.id)}
+                title={t("accounts.editTags", "编辑标签")}
+              >
+                <Tag size={14} />
+              </button>
               {!isApiKeyAccount && !isNewApiAccount && (
                 <button
                   className={`action-btn ${account.account_note?.trim() ? "active" : ""}`}
@@ -9475,15 +9905,6 @@ export function CodexAccountsPage() {
                   aria-label={t("codex.accountNote.title", "账号备注")}
                 >
                   <FileText size={14} />
-                </button>
-              )}
-              {isSponsorApiKeyAccount && (
-                <button
-                  className="action-btn"
-                  onClick={() => openQuickSwitchProviderModal(account)}
-                  title={t("codex.quickSwitch.action", "快速切换供应商")}
-                >
-                  <Repeat size={14} />
                 </button>
               )}
               {isApiKeyAccount && !isNewApiAccount && (
@@ -9825,7 +10246,6 @@ export function CodexAccountsPage() {
     return (
       <div
         className="modal-overlay"
-        onClick={() => setApiKeyUsageDetailAccountId(null)}
       >
         <div
           className="modal-content cockpit-api-panel-modal codex-api-key-usage-detail-modal"
@@ -10044,7 +10464,6 @@ export function CodexAccountsPage() {
     return (
       <div
         className="modal-overlay"
-        onClick={() => setCockpitApiPanelAccountId(null)}
       >
         <div
           className="modal-content cockpit-api-panel-modal"
@@ -10686,11 +11105,6 @@ export function CodexAccountsPage() {
       {externalImportProgress.visible && (
         <div
           className="modal-overlay codex-external-import-overlay"
-          onClick={() => {
-            if (!externalImportRunning) {
-              closeExternalImportProgressModal();
-            }
-          }}
         >
           <div
             className="modal-content codex-external-import-modal"
@@ -12214,7 +12628,7 @@ export function CodexAccountsPage() {
           )}
 
           {quickSwitchAccountId && (
-            <div className="modal-overlay" onClick={closeQuickSwitchModal}>
+            <div className="modal-overlay">
               <div
                 className="modal-content codex-add-modal codex-api-key-edit-modal"
                 onClick={(e) => e.stopPropagation()}
@@ -12372,7 +12786,7 @@ export function CodexAccountsPage() {
           )}
 
           {oauthBindingTargetActive && (
-            <div className="modal-overlay" onClick={closeOAuthBindingModal}>
+            <div className="modal-overlay">
               <div
                 className="modal-content codex-add-modal codex-oauth-binding-modal"
                 onClick={(e) => e.stopPropagation()}
@@ -12426,12 +12840,45 @@ export function CodexAccountsPage() {
                       </div>
                     </div>
                     <div className="codex-oauth-binding-picker">
-                      <label>
-                        {t(
-                          "codex.api.oauthBinding.selectLabel",
-                          "选择 OAuth 账号",
+                      <div className="codex-oauth-binding-picker-header">
+                        <label>
+                          {t(
+                            "codex.api.oauthBinding.selectLabel",
+                            "选择 OAuth 账号",
+                          )}
+                        </label>
+                        {oauthBindingTargetKind && (
+                          <label
+                            className="codex-oauth-binding-gateway-toggle"
+                            title={t(
+                              oauthBindingTargetKind === "local_access"
+                                ? "codex.localAccess.oauthBinding.imageGenerationTooltip"
+                                : "codex.api.oauthBinding.localGatewayTooltip",
+                              oauthBindingTargetKind === "local_access"
+                                ? "开启后，API 服务会在本地网关转发普通文本对话前移除 image_generation 工具声明；不会删除生图模型。"
+                                : "开启后，绑定 OAuth 的 API Key 文本对话会走本地网关，并在转发前移除 image_generation 工具声明；不会删除生图模型。",
+                            )}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={oauthBindingUseLocalGateway}
+                              onChange={(event) =>
+                                void handleOAuthBindingLocalGatewayToggle(
+                                  event.target.checked,
+                                )
+                              }
+                              disabled={oauthBindingSaving}
+                            />
+                            <span>
+                              {t(
+                                "codex.api.oauthBinding.useLocalGateway",
+                                "禁用 image_generation",
+                              )}
+                            </span>
+                            <Info size={14} />
+                          </label>
                         )}
-                      </label>
+                      </div>
                       {oauthAccounts.length === 0 ? (
                         <div className="add-status error">
                           <CircleAlert size={16} />
@@ -12730,7 +13177,6 @@ export function CodexAccountsPage() {
           {editingApiKeyCredentialsId && (
             <div
               className="modal-overlay"
-              onClick={closeApiKeyCredentialsModal}
             >
               <div
                 className="modal-content codex-add-modal codex-api-key-edit-modal"
@@ -13055,7 +13501,6 @@ export function CodexAccountsPage() {
           {showCustomSortModal && (
             <div
               className="modal-overlay"
-              onClick={() => setShowCustomSortModal(false)}
             >
               <div
                 className="modal codex-custom-sort-modal"
@@ -13288,7 +13733,6 @@ export function CodexAccountsPage() {
           {showLocalAccessQuotaStatsModal && (
             <div
               className="modal-overlay codex-local-access-stats-overlay"
-              onClick={() => setShowLocalAccessQuotaStatsModal(false)}
             >
               <div
                 className="modal codex-local-access-stats-modal"
@@ -13507,10 +13951,147 @@ export function CodexAccountsPage() {
             </div>
           )}
 
+          {resetCreditConfirmAccount && (
+            <div className="modal-overlay codex-reset-credit-confirm-overlay">
+              <div
+                className="modal codex-reset-credit-confirm-modal"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="codex-reset-credit-confirm-visual">
+                  <button
+                    type="button"
+                    className="modal-close codex-reset-credit-confirm-close"
+                    onClick={closeResetCreditConfirmModal}
+                    aria-label={t("common.close", "关闭")}
+                    disabled={isResetCreditConfirmSubmitting}
+                  >
+                    <X />
+                  </button>
+                  <div className="codex-reset-credit-confirm-icon">
+                    <Terminal size={30} />
+                    <RotateCw
+                      size={18}
+                      className="codex-reset-credit-confirm-icon-badge"
+                    />
+                  </div>
+                </div>
+                <div className="modal-body codex-reset-credit-confirm-body">
+                  <h2>
+                    {t(
+                      "codex.quota.resetCreditDialogTitle",
+                      "要重置你的使用量吗？",
+                    )}
+                  </h2>
+                  <p>
+                    {t("codex.quota.resetCreditDialogDesc", {
+                      count: resetCreditConfirmAvailableCount ?? 0,
+                      defaultValue:
+                        "重置速率限制后，继续不间断地工作。你还有 {{count}} 次重置可用。",
+                    })}
+                  </p>
+                  <div className="codex-reset-credit-confirm-account">
+                    <span>{t("common.shared.columns.email", "账号")}</span>
+                    <strong>
+                      {maskAccountText(
+                        resolvePresentation(resetCreditConfirmAccount)
+                          .displayName,
+                      )}
+                    </strong>
+                  </div>
+                  {resetCreditConfirmNextExpiresAt && (
+                    <div className="codex-reset-credit-confirm-expiry">
+                      <Clock size={14} />
+                      <span>
+                        {t("codex.quota.resetCreditNextExpiry", {
+                          time: formatResetCreditTime(
+                            resetCreditConfirmNextExpiresAt,
+                          ),
+                          defaultValue: "最近到期：{{time}}",
+                        })}
+                      </span>
+                    </div>
+                  )}
+                  <div className="codex-reset-credit-confirm-details">
+                    <div className="codex-reset-credit-confirm-details-title">
+                      {t("codex.quota.resetCreditDetailsTitle", "重置次数明细")}
+                    </div>
+                    {resetCreditConfirmLoading ? (
+                      <div className="codex-reset-credit-confirm-empty">
+                        <RefreshCw size={14} className="loading-spinner" />
+                        <span>{t("common.loading", "加载中...")}</span>
+                      </div>
+                    ) : resetCreditConfirmCredits.length > 0 ? (
+                      resetCreditConfirmCredits.map((credit, index) => (
+                        <div
+                          className="codex-reset-credit-confirm-detail"
+                          key={credit.id || `${credit.status || "credit"}-${index}`}
+                        >
+                          <span
+                            className={`codex-reset-credit-confirm-detail-status ${getResetCreditStatusTone(credit)}`}
+                          >
+                            {getResetCreditStatusLabel(credit)}
+                          </span>
+                          <span>
+                            {t("codex.quota.resetCreditGrantedAt", "发放")}
+                            ：
+                            <strong>
+                              {formatResetCreditAbsoluteTime(credit.granted_at)}
+                            </strong>
+                          </span>
+                          <span>
+                            {t("codex.quota.resetCreditExpiresAt", "到期")}
+                            ：
+                            <strong>
+                              {formatResetCreditTime(credit.expires_at)}
+                            </strong>
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="codex-reset-credit-confirm-empty">
+                        {t("codex.quota.resetCreditNoRecords", "暂无重置记录")}
+                      </div>
+                    )}
+                  </div>
+                  <ModalErrorMessage
+                    message={resetCreditConfirmError}
+                    scrollKey={resetCreditConfirmErrorScrollKey}
+                    position="bottom"
+                  />
+                </div>
+                <div className="modal-footer codex-reset-credit-confirm-footer">
+                  <button
+                    type="button"
+                    className="btn btn-primary codex-reset-credit-confirm-action"
+                    onClick={() => void handleConfirmConsumeResetCredit()}
+                    disabled={
+                      isResetCreditConfirmSubmitting ||
+                      resetCreditConfirmLoading ||
+                      resetCreditConfirmActionLocked ||
+                      resetCreditConfirmAvailableCount == null ||
+                      resetCreditConfirmAvailableCount <= 0
+                    }
+                  >
+                    {isResetCreditConfirmSubmitting ? (
+                      <>
+                        <RefreshCw size={14} className="loading-spinner" />
+                        {t("common.processing", "处理中...")}
+                      </>
+                    ) : (
+                      t(
+                        "codex.quota.resetCreditDialogAction",
+                        "重置使用次数",
+                      )
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {deleteConfirm && (
             <div
               className="modal-overlay"
-              onClick={() => !deleting && setDeleteConfirm(null)}
             >
               <div className="modal" onClick={(e) => e.stopPropagation()}>
                 <div className="modal-header">
@@ -13553,7 +14134,6 @@ export function CodexAccountsPage() {
           {tagDeleteConfirm && (
             <div
               className="modal-overlay"
-              onClick={() => !deletingTag && setTagDeleteConfirm(null)}
             >
               <div className="modal" onClick={(e) => e.stopPropagation()}>
                 <div className="modal-header">
@@ -13607,11 +14187,6 @@ export function CodexAccountsPage() {
           {groupDeleteConfirm && (
             <div
               className="modal-overlay"
-              onClick={() => {
-                if (deletingGroup) return;
-                setGroupDeleteConfirm(null);
-                setGroupDeleteError(null);
-              }}
             >
               <div
                 className="modal"
@@ -13676,7 +14251,7 @@ export function CodexAccountsPage() {
           />
 
           {editingAccountNoteAccount && (
-            <div className="modal-overlay" onClick={closeAccountNoteModal}>
+            <div className="modal-overlay">
               <div
                 className="modal codex-account-note-modal"
                 onClick={(event) => event.stopPropagation()}
@@ -13862,7 +14437,6 @@ export function CodexAccountsPage() {
       {apiSwitchNoticeContext && (
         <div
           className="modal-overlay codex-local-access-hide-confirm-overlay"
-          onClick={closeApiSwitchVisibilityNotice}
         >
           <div
             className="modal codex-local-access-hide-confirm-modal codex-api-switch-notice-modal"

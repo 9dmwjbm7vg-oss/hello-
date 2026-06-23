@@ -412,7 +412,6 @@ mod imp {
             PlatformId::Antigravity => "#67c27b",
             PlatformId::Codex => "#1976ff",
             PlatformId::Claude => "#d97745",
-            PlatformId::ClaudeCli => "#d97745",
             PlatformId::Zed => "#8b92a1",
             PlatformId::GitHubCopilot => "#8b92a1",
             PlatformId::Windsurf => "#21c7b7",
@@ -1551,16 +1550,34 @@ mod imp {
         key: &str,
     ) -> Option<&'a serde_json::Map<String, Value>> {
         let snapshots = quota_snapshots.and_then(|value| value.as_object())?;
-        let primary = snapshots.get(key).and_then(|snapshot| snapshot.as_object());
-        if primary.is_some() {
-            return primary;
-        }
-        if key == "premium_interactions" {
+        if matches!(key, "premium_models" | "premium_interactions") {
             return snapshots
                 .get("premium_models")
+                .or_else(|| snapshots.get("premium_interactions"))
                 .and_then(|snapshot| snapshot.as_object());
         }
-        None
+        snapshots.get(key).and_then(|snapshot| snapshot.as_object())
+    }
+
+    fn snapshot_without_displayable_quota(
+        snapshot: Option<&serde_json::Map<String, Value>>,
+    ) -> bool {
+        let Some(data) = snapshot else {
+            return false;
+        };
+        if data.get("unlimited").and_then(|value| value.as_bool()) == Some(true) {
+            return false;
+        }
+
+        let entitlement = data.get("entitlement").and_then(parse_json_number);
+        if entitlement.map(|value| value < 0.0).unwrap_or(false) {
+            return false;
+        }
+        if let Some(value) = entitlement {
+            return value <= 0.0;
+        }
+
+        data.get("has_quota").and_then(|value| value.as_bool()) == Some(false)
     }
 
     fn entitlement_from_snapshot(snapshot: Option<&serde_json::Map<String, Value>>) -> Option<f64> {
@@ -1571,6 +1588,10 @@ mod imp {
     }
 
     fn remaining_from_snapshot(snapshot: Option<&serde_json::Map<String, Value>>) -> Option<f64> {
+        if snapshot_without_displayable_quota(snapshot) {
+            return None;
+        }
+
         if let Some(remaining) = snapshot
             .and_then(|data| data.get("remaining"))
             .and_then(parse_json_number)
@@ -1615,6 +1636,9 @@ mod imp {
             == Some(true)
         {
             return Some(0);
+        }
+        if snapshot_without_displayable_quota(snapshot) {
+            return None;
         }
 
         let entitlement = snapshot
@@ -2869,7 +2893,6 @@ mod imp {
             PlatformId::Antigravity => build_antigravity_cards(lang),
             PlatformId::Codex => build_codex_cards(lang),
             PlatformId::Claude => build_claude_cards(lang, true),
-            PlatformId::ClaudeCli => build_claude_cards(lang, false),
             PlatformId::GitHubCopilot => build_ghcp_cards(lang),
             PlatformId::Windsurf => build_windsurf_cards(lang),
             PlatformId::Kiro => build_kiro_cards(lang),
@@ -3039,6 +3062,7 @@ mod imp {
         matches!(
             account.auth_mode,
             crate::models::claude::ClaudeAuthMode::DesktopOAuth
+                | crate::models::claude::ClaudeAuthMode::DesktopGateway
         )
     }
 
@@ -3046,16 +3070,16 @@ mod imp {
         lang: &str,
         desktop: bool,
     ) -> (Vec<AccountCard>, Option<String>, Option<String>) {
-        let fallback_title = if desktop {
-            "Claude Desktop"
-        } else {
-            "Claude CLI"
-        };
+        let fallback_title = if desktop { "Claude" } else { "Claude CLI" };
         let mut accounts = modules::claude_account::list_accounts()
             .into_iter()
             .filter(|account| is_claude_desktop_account(account) == desktop)
             .collect::<Vec<_>>();
-        let current_platform = if desktop { "claude" } else { "claude_cli" };
+        let current_platform = if desktop {
+            "claude_desktop_account"
+        } else {
+            "claude_code_account"
+        };
         let current_id = modules::claude_account::resolve_current_account_for_platform(
             current_platform,
             &accounts,
@@ -4345,6 +4369,9 @@ mod imp {
             weekly_reset_time: None,
             weekly_window_minutes: None,
             weekly_window_present: Some(false),
+            reset_credits_available: None,
+            reset_credits: Vec::new(),
+            reset_credits_next_expires_at: None,
             raw_data: Some(raw_data),
         });
         account.quota_error = None;
@@ -4402,12 +4429,12 @@ mod imp {
                         .map(|_| 0)
                 }
                 (PlatformId::Codex, None) => refresh_all_codex_usage_for_menu(app.clone()).await,
-                (PlatformId::Claude | PlatformId::ClaudeCli, Some(account_id)) => {
+                (PlatformId::Claude, Some(account_id)) => {
                     commands::claude::refresh_claude_quota(app.clone(), account_id)
                         .await
                         .map(|_| 0)
                 }
-                (PlatformId::Claude | PlatformId::ClaudeCli, None) => {
+                (PlatformId::Claude, None) => {
                     commands::claude::refresh_all_claude_quotas(app.clone()).await
                 }
                 (PlatformId::GitHubCopilot, Some(account_id)) => {
@@ -4528,7 +4555,7 @@ mod imp {
                 PlatformId::Codex => commands::codex::switch_codex_account(app, account_id, None)
                     .await
                     .map(|_| ()),
-                PlatformId::Claude | PlatformId::ClaudeCli => {
+                PlatformId::Claude => {
                     commands::claude::switch_claude_account(app, account_id).map(|_| ())
                 }
                 PlatformId::GitHubCopilot => {

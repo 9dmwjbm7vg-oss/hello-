@@ -7,7 +7,8 @@ use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::models::claude::{
-    ClaudeAccount, ClaudeAuthMode, ClaudeDesktopLoginStartResponse, ClaudeOAuthStartResponse,
+    ClaudeAccount, ClaudeAuthMode, ClaudeDesktopGatewayModelMapping,
+    ClaudeDesktopGatewayModelsResult, ClaudeDesktopLoginStartResponse, ClaudeOAuthStartResponse,
 };
 use crate::modules::{claude_account, logger};
 
@@ -36,6 +37,8 @@ pub(crate) fn powershell_quote(value: &str) -> String {
 
 #[cfg(target_os = "windows")]
 fn resolve_claude_cli_command() -> String {
+    use std::os::windows::process::CommandExt;
+
     if let Some(user_profile) = std::env::var_os("USERPROFILE") {
         let candidate = Path::new(&user_profile)
             .join(".local")
@@ -46,7 +49,12 @@ fn resolve_claude_cli_command() -> String {
         }
     }
 
-    if let Ok(output) = Command::new("where").arg("claude").output() {
+    if let Ok(output) = Command::new("where")
+        .arg("claude")
+        .creation_flags(0x08000000)
+        .stdin(std::process::Stdio::null())
+        .output()
+    {
         if output.status.success() {
             if let Some(path) = String::from_utf8_lossy(&output.stdout)
                 .lines()
@@ -333,21 +341,21 @@ fn prepare_claude_cli_launch(
 ) -> Result<(ClaudeAccount, String, String), String> {
     let account = claude_account::load_account(account_id)
         .ok_or_else(|| format!("Claude account not found: {}", account_id))?;
-    if account.auth_mode == ClaudeAuthMode::DesktopOAuth {
+    if matches!(
+        account.auth_mode,
+        ClaudeAuthMode::DesktopOAuth | ClaudeAuthMode::DesktopGateway
+    ) {
         return Err(
-            "Claude Desktop 登录态不能启动 Claude Code CLI，请使用 OAuth / Setup Token 账号。"
-                .to_string(),
+            "Claude 登录态不能启动 Claude Code CLI，请使用 OAuth / Setup Token 账号。".to_string(),
         );
     }
     let normalized_working_dir = normalize_cli_working_dir(working_dir)?;
     claude_account::inject_to_claude_config(account_id, None)?;
-    let env = if account.auth_mode == ClaudeAuthMode::ApiKey {
-        claude_account::build_api_key_cli_env_map(&account)?
-    } else {
-        BTreeMap::new()
-    };
-    let command = build_claude_cli_command(&normalized_working_dir, &env)?;
-    crate::modules::provider_current_state::set_current_account_id("claude_cli", Some(account_id))?;
+    let command = build_claude_cli_command(&normalized_working_dir, &BTreeMap::new())?;
+    crate::modules::provider_current_state::set_current_account_id(
+        "claude_code_account",
+        Some(account_id),
+    )?;
     Ok((account, normalized_working_dir, command))
 }
 
@@ -411,6 +419,106 @@ pub async fn import_claude_api_key(
 }
 
 #[tauri::command]
+pub async fn import_claude_desktop_gateway(
+    app: AppHandle,
+    api_key: String,
+    account_name: Option<String>,
+    api_base_url: Option<String>,
+    api_provider_id: Option<String>,
+    api_provider_name: Option<String>,
+    api_provider_source_tag: Option<String>,
+    api_provider_website: Option<String>,
+    api_provider_api_key_url: Option<String>,
+    api_key_field: Option<String>,
+    api_model_catalog: Option<Vec<String>>,
+    api_extra_env: Option<BTreeMap<String, String>>,
+    auth_scheme: Option<String>,
+    desktop_gateway_models: Option<Vec<String>>,
+    desktop_gateway_connection_mode: Option<String>,
+    desktop_gateway_upstream_models: Option<Vec<String>>,
+    desktop_gateway_model_mappings: Option<Vec<ClaudeDesktopGatewayModelMapping>>,
+) -> Result<ClaudeAccount, String> {
+    let account = claude_account::import_desktop_gateway(
+        &api_key,
+        account_name.as_deref(),
+        claude_account::ClaudeApiKeyProviderConfig {
+            api_base_url,
+            api_provider_id,
+            api_provider_name,
+            api_provider_source_tag,
+            api_provider_website,
+            api_provider_api_key_url,
+            api_key_field,
+            api_model_catalog,
+            api_extra_env,
+        },
+        auth_scheme.as_deref(),
+        desktop_gateway_models,
+        desktop_gateway_connection_mode.as_deref(),
+        desktop_gateway_upstream_models,
+        desktop_gateway_model_mappings,
+    )?;
+    let _ = crate::modules::tray::update_tray_menu(&app);
+    Ok(account)
+}
+
+#[tauri::command]
+pub async fn update_claude_desktop_gateway(
+    app: AppHandle,
+    account_id: String,
+    api_key: String,
+    account_name: Option<String>,
+    api_base_url: Option<String>,
+    api_provider_id: Option<String>,
+    api_provider_name: Option<String>,
+    api_provider_source_tag: Option<String>,
+    api_provider_website: Option<String>,
+    api_provider_api_key_url: Option<String>,
+    api_key_field: Option<String>,
+    api_model_catalog: Option<Vec<String>>,
+    api_extra_env: Option<BTreeMap<String, String>>,
+    auth_scheme: Option<String>,
+    desktop_gateway_models: Option<Vec<String>>,
+    desktop_gateway_connection_mode: Option<String>,
+    desktop_gateway_upstream_models: Option<Vec<String>>,
+    desktop_gateway_model_mappings: Option<Vec<ClaudeDesktopGatewayModelMapping>>,
+) -> Result<ClaudeAccount, String> {
+    let account = claude_account::update_desktop_gateway(
+        &account_id,
+        &api_key,
+        account_name.as_deref(),
+        claude_account::ClaudeApiKeyProviderConfig {
+            api_base_url,
+            api_provider_id,
+            api_provider_name,
+            api_provider_source_tag,
+            api_provider_website,
+            api_provider_api_key_url,
+            api_key_field,
+            api_model_catalog,
+            api_extra_env,
+        },
+        auth_scheme.as_deref(),
+        desktop_gateway_models,
+        desktop_gateway_connection_mode.as_deref(),
+        desktop_gateway_upstream_models,
+        desktop_gateway_model_mappings,
+    )?;
+    let _ = crate::modules::tray::update_tray_menu(&app);
+    Ok(account)
+}
+
+#[tauri::command]
+pub async fn claude_desktop_gateway_list_models(
+    api_key: String,
+    api_base_url: String,
+    auth_scheme: Option<String>,
+) -> Result<ClaudeDesktopGatewayModelsResult, String> {
+    claude_account::list_desktop_gateway_models(&api_base_url, &api_key, auth_scheme.as_deref())
+        .await
+}
+
+#[tauri::command]
 pub fn claude_oauth_login_prepare() -> Result<ClaudeOAuthStartResponse, String> {
     claude_account::start_oauth_login()
 }
@@ -448,16 +556,6 @@ pub fn claude_oauth_login_cancel(login_id: Option<String>) -> Result<(), String>
 }
 
 #[tauri::command]
-pub async fn import_claude_desktop_from_local(
-    app: AppHandle,
-    account_name: Option<String>,
-) -> Result<ClaudeAccount, String> {
-    let account = claude_account::import_desktop_from_local(account_name.as_deref())?;
-    let _ = crate::modules::tray::update_tray_menu(&app);
-    Ok(account)
-}
-
-#[tauri::command]
 pub async fn import_claude_cli_from_local(app: AppHandle) -> Result<ClaudeAccount, String> {
     let account = claude_account::import_cli_from_local()?;
     let _ = crate::modules::tray::update_tray_menu(&app);
@@ -466,9 +564,14 @@ pub async fn import_claude_cli_from_local(app: AppHandle) -> Result<ClaudeAccoun
 
 #[tauri::command]
 pub async fn claude_desktop_login_start(
-    _app: AppHandle,
+    app: AppHandle,
+    progress_id: Option<String>,
 ) -> Result<ClaudeDesktopLoginStartResponse, String> {
-    claude_account::start_desktop_login()
+    tauri::async_runtime::spawn_blocking(move || {
+        claude_account::start_desktop_login(Some(app), progress_id)
+    })
+    .await
+    .map_err(|error| format!("启动 Claude 登录任务失败: {}", error))?
 }
 
 #[tauri::command]
@@ -477,7 +580,11 @@ pub async fn claude_desktop_login_complete(
     login_id: String,
     account_name: Option<String>,
 ) -> Result<ClaudeAccount, String> {
-    let account = claude_account::complete_desktop_login(&login_id, account_name.as_deref())?;
+    let account = tauri::async_runtime::spawn_blocking(move || {
+        claude_account::complete_desktop_login(&login_id, account_name.as_deref())
+    })
+    .await
+    .map_err(|error| format!("完成 Claude 登录任务失败: {}", error))??;
     let _ = crate::modules::tray::update_tray_menu(&app);
     Ok(account)
 }
@@ -485,6 +592,15 @@ pub async fn claude_desktop_login_complete(
 #[tauri::command]
 pub fn claude_desktop_login_cancel(login_id: Option<String>) -> Result<(), String> {
     claude_account::cancel_desktop_login(login_id.as_deref())
+}
+
+#[tauri::command]
+pub async fn claude_open_verification_window(account_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        claude_account::open_desktop_verification_window(&account_id)
+    })
+    .await
+    .map_err(|error| format!("打开 Claude 验证窗口任务失败: {}", error))?
 }
 
 #[tauri::command]
@@ -656,10 +772,13 @@ pub fn switch_claude_account(app: AppHandle, account_id: String) -> Result<Strin
     let account = claude_account::load_account(&account_id)
         .ok_or_else(|| format!("Claude account not found: {}", account_id))?;
     claude_account::inject_to_claude(&account_id)?;
-    let current_platform = if account.auth_mode == ClaudeAuthMode::DesktopOAuth {
-        "claude"
+    let current_platform = if matches!(
+        account.auth_mode,
+        ClaudeAuthMode::DesktopOAuth | ClaudeAuthMode::DesktopGateway
+    ) {
+        "claude_desktop_account"
     } else {
-        "claude_cli"
+        "claude_code_account"
     };
     crate::modules::provider_current_state::set_current_account_id(
         current_platform,
@@ -673,5 +792,13 @@ pub fn switch_claude_account(app: AppHandle, account_id: String) -> Result<Strin
         account.email,
         started_at.elapsed().as_millis()
     ));
-    Ok(format!("切换完成: {}", account.email))
+    let message = match account.auth_mode {
+        ClaudeAuthMode::DesktopGateway => {
+            format!("Claude Desktop 供应商配置已应用: {}", account.email)
+        }
+        ClaudeAuthMode::DesktopOAuth => format!("Claude Desktop 登录态已切换: {}", account.email),
+        ClaudeAuthMode::ApiKey => format!("Claude Code API Key 已应用: {}", account.email),
+        _ => format!("切换完成: {}", account.email),
+    };
+    Ok(message)
 }

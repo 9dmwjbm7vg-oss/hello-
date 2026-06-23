@@ -103,7 +103,7 @@ pub struct UserConfig {
     /// Gemini 自动刷新间隔（分钟），-1 表示禁用
     #[serde(default = "default_gemini_auto_refresh")]
     pub gemini_auto_refresh_minutes: i32,
-    /// Claude Desktop 自动刷新间隔（分钟），-1 表示禁用
+    /// Claude 自动刷新间隔（分钟），-1 表示禁用
     #[serde(default = "default_claude_auto_refresh")]
     pub claude_auto_refresh_minutes: i32,
     /// Gemini 切号时是否同步覆盖 WSL 配置 (Windows Only)
@@ -139,6 +139,9 @@ pub struct UserConfig {
     /// 是否在启动后自动显示悬浮卡片
     #[serde(default = "default_floating_card_show_on_startup")]
     pub floating_card_show_on_startup: bool,
+    /// 是否在启动后自动最小化主窗口
+    #[serde(default = "default_startup_minimized")]
+    pub startup_minimized: bool,
     /// 悬浮卡片是否默认置顶
     #[serde(default = "default_floating_card_always_on_top")]
     pub floating_card_always_on_top: bool,
@@ -226,6 +229,8 @@ pub struct UserConfig {
     /// Claude 桌面应用启动路径（为空则使用默认路径）
     #[serde(default = "default_claude_app_path")]
     pub claude_app_path: String,
+    #[serde(default = "default_claude_app_scan_roots")]
+    pub claude_app_scan_roots: String,
     /// 切换 Codex 后需联动重启的指定应用路径
     #[serde(default = "default_codex_specified_app_path")]
     pub codex_specified_app_path: String,
@@ -385,10 +390,10 @@ pub struct UserConfig {
     /// Gemini 配额预警阈值（百分比）
     #[serde(default = "default_gemini_quota_alert_threshold")]
     pub gemini_quota_alert_threshold: i32,
-    /// 是否启用 Claude Desktop 配额预警通知
+    /// 是否启用 Claude 配额预警通知
     #[serde(default = "default_claude_quota_alert_enabled")]
     pub claude_quota_alert_enabled: bool,
-    /// Claude Desktop 配额预警阈值（百分比）
+    /// Claude 配额预警阈值（百分比）
     #[serde(default = "default_claude_quota_alert_threshold")]
     pub claude_quota_alert_threshold: i32,
     /// 是否启用 CodeBuddy 配额预警通知
@@ -591,6 +596,9 @@ fn default_tray_icon_style() -> TrayIconStyle {
 fn default_floating_card_show_on_startup() -> bool {
     false
 }
+fn default_startup_minimized() -> bool {
+    false
+}
 fn default_floating_card_always_on_top() -> bool {
     false
 }
@@ -674,6 +682,9 @@ fn default_codex_app_path() -> String {
     String::new()
 }
 fn default_claude_app_path() -> String {
+    String::new()
+}
+fn default_claude_app_scan_roots() -> String {
     String::new()
 }
 fn default_codex_specified_app_path() -> String {
@@ -909,6 +920,7 @@ impl Default for UserConfig {
             hide_dock_icon: default_hide_dock_icon(),
             tray_icon_style: default_tray_icon_style(),
             floating_card_show_on_startup: default_floating_card_show_on_startup(),
+            startup_minimized: default_startup_minimized(),
             floating_card_always_on_top: default_floating_card_always_on_top(),
             app_auto_launch_enabled: default_app_auto_launch_enabled(),
             antigravity_startup_wakeup_enabled: default_antigravity_startup_wakeup_enabled(),
@@ -939,6 +951,7 @@ impl Default for UserConfig {
             antigravity_app_path: default_antigravity_app_path(),
             codex_app_path: default_codex_app_path(),
             claude_app_path: default_claude_app_path(),
+            claude_app_scan_roots: default_claude_app_scan_roots(),
             codex_specified_app_path: default_codex_specified_app_path(),
             zed_app_path: default_zed_app_path(),
             vscode_app_path: default_vscode_app_path(),
@@ -1349,6 +1362,13 @@ pub fn load_user_config() -> Result<UserConfig, String> {
             obj.insert(
                 "floating_card_show_on_startup".to_string(),
                 json!(default_floating_card_show_on_startup()),
+            );
+        }
+
+        if !obj.contains_key("startup_minimized") {
+            obj.insert(
+                "startup_minimized".to_string(),
+                json!(default_startup_minimized()),
             );
         }
 

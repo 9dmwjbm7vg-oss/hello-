@@ -122,11 +122,14 @@ interface GeneralConfig {
   hide_dock_icon?: boolean;
   tray_icon_style?: 'template' | 'color';
   floating_card_show_on_startup?: boolean;
+  startup_minimized?: boolean;
   floating_card_always_on_top?: boolean;
   app_auto_launch_enabled?: boolean;
   opencode_app_path: string;
   antigravity_app_path: string;
   codex_app_path: string;
+  claude_app_path: string;
+  claude_app_scan_roots: string;
   codex_specified_app_path: string;
   vscode_app_path: string;
   windsurf_app_path: string;
@@ -196,6 +199,7 @@ interface GeneralConfig {
 type AppPathTarget =
   | 'antigravity'
   | 'codex'
+  | 'claude'
   | 'vscode'
   | 'opencode'
   | 'windsurf'
@@ -207,6 +211,14 @@ type AppPathTarget =
   | 'trae'
   | 'workbuddy'
   | 'zed';
+
+type ClaudeDesktopLaunchCandidate = {
+  target_type: string;
+  label: string;
+  target: string;
+  source: string;
+  supports_multi_instance: boolean;
+};
 const REFRESH_PRESET_VALUES = ['-1', '2', '5', '10', '15'];
 const CURRENT_ACCOUNT_REFRESH_PRESET_VALUES = ['1', '2', '5', '10', '15'];
 const THRESHOLD_PRESET_VALUES = ['0', '20', '40', '60'];
@@ -220,19 +232,18 @@ const FALLBACK_PLATFORM_SETTINGS_ORDER: Record<PlatformId, number> = {
   antigravity: 0,
   antigravity_ide: 1,
   codex: 2,
-  claude: 3,
-  claude_cli: 4,
-  'github-copilot': 5,
-  windsurf: 6,
-  kiro: 7,
-  cursor: 8,
-  gemini: 9,
-  codebuddy: 10,
-  codebuddy_cn: 11,
-  qoder: 12,
-  trae: 13,
-  workbuddy: 14,
-  zed: 15,
+  claude_manager: 3,
+  'github-copilot': 4,
+  windsurf: 5,
+  kiro: 6,
+  cursor: 7,
+  gemini: 8,
+  codebuddy: 9,
+  codebuddy_cn: 10,
+  qoder: 11,
+  trae: 12,
+  workbuddy: 13,
+  zed: 14,
 };
 type UpdateCheckSource = 'auto' | 'manual';
 type UpdateCheckFinishedDetail = {
@@ -386,11 +397,14 @@ export function SettingsPage() {
   const [hideDockIcon, setHideDockIcon] = useState(false);
   const [trayIconStyle, setTrayIconStyle] = useState<'template' | 'color'>('template');
   const [floatingCardShowOnStartup, setFloatingCardShowOnStartup] = useState(false);
+  const [startupMinimized, setStartupMinimized] = useState(false);
   const [floatingCardAlwaysOnTop, setFloatingCardAlwaysOnTop] = useState(false);
   const [appAutoLaunchEnabled, setAppAutoLaunchEnabled] = useState(false);
   const [opencodeAppPath, setOpencodeAppPath] = useState('');
   const [antigravityAppPath, setAntigravityAppPath] = useState('');
   const [codexAppPath, setCodexAppPath] = useState('');
+  const [claudeAppPath, setClaudeAppPath] = useState('');
+  const [claudeAppScanRoots, setClaudeAppScanRoots] = useState('');
   const [codexSpecifiedAppPath, setCodexSpecifiedAppPath] = useState('');
   const [vscodeAppPath, setVscodeAppPath] = useState('');
   const [windsurfAppPath, setWindsurfAppPath] = useState('');
@@ -447,6 +461,7 @@ export function SettingsPage() {
   const [codebuddyCnQuotaAlertThresholdCustomMode, setCodebuddyCnQuotaAlertThresholdCustomMode] = useState(false);
   const [workbuddyQuotaAlertThresholdCustomMode, setWorkbuddyQuotaAlertThresholdCustomMode] = useState(false);
   const [appPathResetDetectingTargets, setAppPathResetDetectingTargets] = useState<Set<AppPathTarget>>(new Set());
+  const [claudeLaunchCandidates, setClaudeLaunchCandidates] = useState<ClaudeDesktopLaunchCandidate[]>([]);
   const [opencodeSyncOnSwitch, setOpencodeSyncOnSwitch] = useState(false);
   const [opencodeAuthOverwriteOnSwitch, setOpencodeAuthOverwriteOnSwitch] = useState(false);
   const [openclawAuthOverwriteOnSwitch, setOpenclawAuthOverwriteOnSwitch] = useState(false);
@@ -840,11 +855,14 @@ export function SettingsPage() {
           hideDockIcon,
           trayIconStyle: isMacOS ? trayIconStyle : undefined,
           floatingCardShowOnStartup,
+          startupMinimized,
           floatingCardAlwaysOnTop,
           appAutoLaunchEnabled,
           opencodeAppPath,
           antigravityAppPath,
           codexAppPath,
+          claudeAppPath,
+          claudeAppScanRoots,
           codexSpecifiedAppPath,
           vscodeAppPath,
           windsurfAppPath,
@@ -962,6 +980,7 @@ export function SettingsPage() {
     trayIconStyle,
     isMacOS,
     floatingCardShowOnStartup,
+    startupMinimized,
     floatingCardAlwaysOnTop,
     appAutoLaunchEnabled,
     generalLoaded,
@@ -972,6 +991,8 @@ export function SettingsPage() {
     opencodeAppPath,
     antigravityAppPath,
     codexAppPath,
+    claudeAppPath,
+    claudeAppScanRoots,
     codexSpecifiedAppPath,
     vscodeAppPath,
     windsurfAppPath,
@@ -1258,11 +1279,15 @@ export function SettingsPage() {
       setHideDockIcon(Boolean(config.hide_dock_icon));
       setTrayIconStyle(config.tray_icon_style === 'color' ? 'color' : 'template');
       setFloatingCardShowOnStartup(config.floating_card_show_on_startup ?? false);
+      setStartupMinimized(config.startup_minimized ?? false);
       setFloatingCardAlwaysOnTop(config.floating_card_always_on_top ?? false);
       setAppAutoLaunchEnabled(config.app_auto_launch_enabled ?? false);
       setOpencodeAppPath(config.opencode_app_path || '');
       setAntigravityAppPath(config.antigravity_app_path || '');
       setCodexAppPath(config.codex_app_path || '');
+      setClaudeAppPath(config.claude_app_path || '');
+      setClaudeAppScanRoots(config.claude_app_scan_roots || '');
+      setClaudeLaunchCandidates([]);
       setCodexSpecifiedAppPath(config.codex_specified_app_path || '');
       setVscodeAppPath(config.vscode_app_path || '');
       setWindsurfAppPath(config.windsurf_app_path || '');
@@ -1452,6 +1477,8 @@ export function SettingsPage() {
       setAntigravityAppPath(path);
     } else if (target === 'codex') {
       setCodexAppPath(path);
+    } else if (target === 'claude') {
+      setClaudeAppPath(path);
     } else if (target === 'vscode') {
       setVscodeAppPath(path);
     } else if (target === 'windsurf') {
@@ -1511,6 +1538,9 @@ export function SettingsPage() {
     if (target === 'opencode') {
       return t('settings.general.opencodePathReset', '重置默认');
     }
+    if (target === 'claude') {
+      return t('appPath.missing.scanApps', '扫描应用');
+    }
     return t('settings.general.codexPathReset', '重置默认');
   };
 
@@ -1528,6 +1558,26 @@ export function SettingsPage() {
     } catch (err) {
       console.error('选择启动路径失败:', err);
     }
+  };
+
+  const handlePickClaudeScanRoot = async () => {
+    try {
+      const selected = await open({
+        multiple: false,
+        directory: true,
+      });
+      const path = Array.isArray(selected) ? selected[0] : selected;
+      if (!path) return;
+      setClaudeAppScanRoots(path);
+      setClaudeLaunchCandidates([]);
+    } catch (err) {
+      console.error('选择 Claude 扫描范围失败:', err);
+    }
+  };
+
+  const handleClearClaudeScanRoot = () => {
+    setClaudeAppScanRoots('');
+    setClaudeLaunchCandidates([]);
   };
 
   const handlePickCodexSpecifiedAppPath = async () => {
@@ -1552,6 +1602,22 @@ export function SettingsPage() {
       return next;
     });
     try {
+      if (target === 'claude') {
+        const candidates = await invoke<ClaudeDesktopLaunchCandidate[]>(
+          'scan_claude_desktop_launch_targets',
+          {
+            scanRoots: claudeAppScanRoots.trim() || null,
+          },
+        );
+        setClaudeLaunchCandidates(candidates);
+        if (candidates.length === 0) {
+          alert(t(
+            'settings.general.claudeLaunchScanEmpty',
+            '未扫描到 Claude Desktop，请手动选择 Claude.exe 或调整扫描范围。',
+          ));
+        }
+        return;
+      }
       const detected = await invoke<string | null>('detect_app_path', { app: target, force: true });
       setAppPathForTarget(target, detected || '');
     } catch (err) {
@@ -1564,6 +1630,10 @@ export function SettingsPage() {
         return next;
       });
     }
+  };
+
+  const handleSelectClaudeLaunchCandidate = (candidate: ClaudeDesktopLaunchCandidate) => {
+    setClaudeAppPath(candidate.target);
   };
 
   const sanitizeNumberInput = (value: string) => value.replace(/[^\d]/g, '');
@@ -2412,6 +2482,30 @@ export function SettingsPage() {
                     <option value="ask">{t('settings.general.closeBehaviorAsk')}</option>
                     <option value="minimize">{t('settings.general.closeBehaviorMinimize')}</option>
                     <option value="quit">{t('settings.general.closeBehaviorQuit')}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="settings-row">
+                <div className="row-label">
+                  <div className="row-title">
+                    {t('settings.general.startupMinimized', '启动后自动最小化')}
+                  </div>
+                  <div className="row-desc">
+                    {t(
+                      'settings.general.startupMinimizedDesc',
+                      '应用启动完成后自动最小化主窗口，可从 Dock、任务栏或托盘恢复'
+                    )}
+                  </div>
+                </div>
+                <div className="row-control">
+                  <select
+                    className="settings-select"
+                    value={startupMinimized ? 'true' : 'false'}
+                    onChange={(e) => setStartupMinimized(e.target.value === 'true')}
+                  >
+                    <option value="false">{t('common.disable', '停用')}</option>
+                    <option value="true">{t('common.enable', '启用')}</option>
                   </select>
                 </div>
               </div>
@@ -3499,19 +3593,19 @@ export function SettingsPage() {
 
               </div>
 
-              <div style={{ order: platformSettingsOrder.claude }}>
+              <div style={{ order: platformSettingsOrder.claude_manager }}>
                 <div className="group-title">
-                  {t('settings.general.claudeSettingsTitle', 'Claude Desktop 设置')}
+                  {t('settings.general.claudeSettingsTitle', 'Claude 设置')}
                 </div>
                 <div className="settings-group">
                   {renderPlatformAutoRefreshRow({
                     title: t(
                       'settings.general.claudeAutoRefresh',
-                      'Claude Desktop 自动刷新配额',
+                      'Claude 自动刷新配额',
                     ),
                     description: t(
                       'settings.general.claudeAutoRefreshDesc',
-                      '后台自动更新 Claude Desktop 账号配额缓存',
+                      '后台自动更新 Claude 账号配额缓存',
                     ),
                     value: claudeAutoRefresh,
                     setValue: setClaudeAutoRefresh,
@@ -3521,6 +3615,118 @@ export function SettingsPage() {
                   })}
                   {renderCurrentAccountRefreshRow('claude')}
                   {renderAccountLevelRefreshConfig('claude')}
+                  <div className="settings-row settings-row--align-start">
+                    <div className="row-label">
+                      <div className="row-title">
+                        {t('settings.general.claudeAppPath', 'Claude Desktop 启动目标')}
+                      </div>
+                      <div className="row-desc">
+                        {t(
+                          'settings.general.claudeAppPathDesc',
+                          '默认实例可使用 Microsoft Store 应用目标；多开实例请选择真实 Claude.exe。',
+                        )}
+                      </div>
+                    </div>
+                    <div className="row-control row-control--grow settings-claude-launch-control">
+                      <div className="settings-claude-scan-roots">
+                        <label>{t('appPath.missing.scanRoots', '扫描范围')}</label>
+                        <div className="settings-claude-scan-root-row">
+                          <input
+                            type="text"
+                            className="settings-input settings-claude-scan-roots-input"
+                            value={claudeAppScanRoots}
+                            placeholder={t(
+                              'appPath.missing.scanRootsPlaceholder',
+                              '可选，选择一个目录或盘符；留空时按盘符扫描 WindowsApps 并补充开始菜单应用。',
+                            )}
+                            readOnly
+                          />
+                          <button
+                            className="btn btn-secondary"
+                            onClick={handlePickClaudeScanRoot}
+                            disabled={isAppPathResetDetecting('claude')}
+                          >
+                            {t('settings.general.codexPathSelect', '选择')}
+                          </button>
+                          <button
+                            className="btn btn-secondary"
+                            onClick={handleClearClaudeScanRoot}
+                            disabled={
+                              isAppPathResetDetecting('claude') || !claudeAppScanRoots.trim()
+                            }
+                          >
+                            {t('common.clear', '清除')}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="settings-claude-launch-row">
+                        <input
+                          type="text"
+                          className="settings-input settings-input--path"
+                          value={claudeAppPath}
+                          placeholder={t(
+                            'quickSettings.claude.appTargetPlaceholder',
+                            'Claude.exe 路径或 shell:AppsFolder\\...',
+                          )}
+                          onChange={(e) => setClaudeAppPath(e.target.value)}
+                        />
+                        <button
+                          className="btn btn-secondary"
+                          onClick={() => handlePickAppPath('claude')}
+                          disabled={isAppPathResetDetecting('claude')}
+                        >
+                          {t('settings.general.codexPathSelect', '选择')}
+                        </button>
+                        <button
+                          className="btn btn-secondary"
+                          onClick={() => handleResetAppPath('claude')}
+                          disabled={isAppPathResetDetecting('claude')}
+                        >
+                          <RefreshCw
+                            size={16}
+                            className={isAppPathResetDetecting('claude') ? 'spin' : undefined}
+                          />
+                          {isAppPathResetDetecting('claude')
+                            ? t('common.loading', '加载中...')
+                            : getResetLabelByTarget('claude')}
+                        </button>
+                      </div>
+                      {claudeLaunchCandidates.length > 0 ? (
+                        <div className="settings-claude-candidate-list">
+                          {claudeLaunchCandidates.map((candidate) => (
+                            <button
+                              key={`${candidate.target_type}:${candidate.target}`}
+                              type="button"
+                              className={`settings-claude-candidate-item${
+                                claudeAppPath.trim() === candidate.target ? ' selected' : ''
+                              }`}
+                              onClick={() => handleSelectClaudeLaunchCandidate(candidate)}
+                            >
+                              <div className="settings-claude-candidate-main">
+                                <span>{candidate.label || 'Claude Desktop'}</span>
+                                <span className="settings-claude-candidate-badge">
+                                  {candidate.target_type === 'windows_app'
+                                    ? t('appPath.missing.windowsApp', 'Microsoft Store')
+                                    : 'EXE'}
+                                </span>
+                              </div>
+                              <div className="settings-claude-candidate-target">
+                                {candidate.target}
+                              </div>
+                              {!candidate.supports_multi_instance ? (
+                                <div className="settings-claude-candidate-note">
+                                  {t(
+                                    'appPath.missing.defaultOnly',
+                                    '仅适用于默认桌面端；多开实例请选择真实 Claude.exe',
+                                  )}
+                                </div>
+                              ) : null}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
                   {renderPlatformQuotaAlertRows({
                     enabled: claudeQuotaAlertEnabled,
                     setEnabled: setClaudeQuotaAlertEnabled,
@@ -5978,7 +6184,7 @@ export function SettingsPage() {
         </div>
       </div>
       {releaseHistoryOpen && (
-        <div className="modal-overlay" onClick={handleCloseReleaseHistory}>
+        <div className="modal-overlay">
           <div className="modal settings-release-history-modal" onClick={(event) => event.stopPropagation()}>
             <div className="modal-header">
               <h2>{t('settings.about.releaseHistoryTitle', '更新记录')}</h2>

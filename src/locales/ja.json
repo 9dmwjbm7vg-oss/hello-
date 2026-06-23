@@ -597,6 +597,8 @@
       "closeBehaviorAsk": "毎回確認する",
       "closeBehaviorMinimize": "トレイに最小化",
       "closeBehaviorQuit": "アプリを終了",
+      "startupMinimized": "最小化して起動",
+      "startupMinimizedDesc": "アプリ起動後にメインウィンドウを自動で最小化し、Dock、タスクバー、トレイから復元できます",
       "minimizeBehavior": "ウィンドウ最小化時の動作（macOSのみ）",
       "minimizeBehaviorDesc": "ウィンドウを最小化した際にDockとメニューバーの両方に残すか、メニューバーのみにするかを選択",
       "minimizeBehaviorDockAndTray": "Dock + メニューバー（推奨・既定）",
@@ -780,9 +782,11 @@
       "codexAppSpeedLaunch": "Codex を再起動",
       "codexAppSpeedSaveFailed": "Codex 速度の保存に失敗しました: {{error}}",
       "codexAppSpeedLaunchFailed": "Codex の再起動に失敗しました: {{error}}",
-      "claudeSettingsTitle": "Claude Desktop 設定",
-      "claudeAutoRefresh": "Claude Desktop 使用量の自動更新",
-      "claudeAutoRefreshDesc": "Claude Desktop アカウントの使用量キャッシュをバックグラウンドで自動更新します。"
+      "claudeSettingsTitle": "Claude 設定",
+      "claudeAutoRefresh": "Claude 使用量の自動更新",
+      "claudeAutoRefreshDesc": "Claude アカウントの使用量キャッシュをバックグラウンドで自動更新します。",
+      "claudeAppPath": "Claude Desktop 起動ターゲット",
+      "claudeAppPathDesc": "既定プロファイルは Microsoft Store ターゲットを使用できます。複数インスタンスには実際の Claude.exe が必要です。"
     },
     "network": {
       "apiTitle": "反重力コックピット API",
@@ -1018,7 +1022,15 @@
       "title": "アプリのパスが見つかりません",
       "desc": "{{app}} のアプリパスが見つかりません。続行するには今すぐ設定してください。",
       "action": "今すぐ設定",
-      "codexLaunchHint": "オフにすると、アカウント切替とログイン上書きは引き続き実行されますが、Codex アプリは起動されず、この起動パスの案内も再表示されません。"
+      "codexLaunchHint": "オフにすると、アカウント切替とログイン上書きは引き続き実行されますが、Codex アプリは起動されず、この起動パスの案内も再表示されません。",
+      "claudeMultiInstanceRequiresExe": "Claude の複数インスタンスには実際の Claude.exe パスが必要です。Microsoft Store ターゲットは既定のデスクトップ用のみです。",
+      "scanApps": "アプリをスキャン",
+      "scanRoots": "Sukyan hani",
+      "scanRootsPlaceholder": "Nin-i de foruda mata wa doraibu ruto wo sentaku; kuuran nara WindowsApps wo doraibu betsu ni sukyaan shi Start menyu apuri mo fukumemasu.",
+      "windowsApp": "Microsoft Store アプリ",
+      "defaultOnly": "既定のデスクトップ用のみ。複数インスタンスには実際の Claude.exe を選択してください。",
+      "claudeScanEmpty": "Claude Desktop ターゲットが見つかりません。Claude.exe を手動で選ぶか、スキャン範囲を調整してください。",
+      "claudeTargetPlaceholder": "Claude.exe のパスまたは shell:AppsFolder\\..."
     },
     "modal": {
       "desc": "{{app}} のアプリパスが見つかりません。続行するには今すぐ設定してください。"
@@ -1914,7 +1926,12 @@
       },
       "oauthBinding": {
         "desc": "任意です。refresh_token があり自動更新できる OAuth アカウントのみ選択できます。未連携の場合、API サービスは従来の API Key ロジックで動作します。連携後はログイン状態に OAuth アカウントを使い、Provider は現在の API サービス設定を使います。",
-        "currentService": "API サービス：{{name}}"
+        "currentService": "API サービス：{{name}}",
+        "imageGenerationTooltip": "有効にすると、API サービスは通常のテキスト対話を転送する前にローカルゲートウェイで image_generation ツール宣言を除外します。画像モデルは削除しません。",
+        "imageGenerationConfirm": {
+          "title": "image_generation を無効化",
+          "message": "有効にすると、API サービスは通常のテキスト対話を転送する前にローカルゲートウェイで image_generation ツール宣言を除外し、「Image generation is not enabled」などのエラーを避けます。gpt-image などの画像モデルは削除しません。続行しますか？"
+        }
       },
       "customRoutingEdit": "カスタムルーティングを編集",
       "customRoutingTitle": "カスタムルーティング",
@@ -2033,7 +2050,29 @@
       "hourly": "5 時間クォータ",
       "weekly": "週次クォータ",
       "reset": "リセット",
-      "weeklyBlocksHourly": "週クォータが 0 のため、5時間クォータは利用できません"
+      "weeklyBlocksHourly": "週クォータが 0 のため、5時間クォータは利用できません",
+      "resetCredits": "リセット {{count}}",
+      "resetCreditsTitle": "5時間枠の残りリセット回数: {{count}}",
+      "resetCreditConfirm": "確認?",
+      "resetCreditDialogTitle": "使用量をリセットしますか？",
+      "resetCreditDialogDesc": "レート制限をリセットすると、中断せずに作業を続けられます。利用可能なリセット: {{count}} 回。",
+      "resetCreditDialogAction": "使用量をリセット",
+      "resetCreditNoCredits": "利用可能なリセット回数がありません",
+      "resetCreditConsumed": "5時間クォータをリセットしました",
+      "resetCreditFailed": "リセット失敗: {{error}}",
+      "resetCreditRefreshAfterConsumeFailed": "リセットを送信しましたが、クォータ更新に失敗しました: {{error}}",
+      "resetCreditsTitleWithExpiry": "5時間枠の残りリセット回数: {{count}}。次の有効期限: {{time}}",
+      "resetCreditTimeUnknown": "時刻不明",
+      "resetCreditStatusAvailable": "利用可",
+      "resetCreditStatusRedeemed": "使用済み",
+      "resetCreditStatusExpired": "期限切れ",
+      "resetCreditStatusUnknown": "不明",
+      "resetCreditNextExpiry": "次の有効期限: {{time}}",
+      "resetCreditDetailsTitle": "リセット明細",
+      "resetCreditNoRecords": "リセット記録はありません",
+      "resetCreditRecordsLoadFailed": "リセット記録の読み込みに失敗しました: {{error}}",
+      "resetCreditGrantedAt": "付与",
+      "resetCreditExpiresAt": "期限"
     },
     "quotaError": {
       "badge": "クォータエラー",
@@ -2305,7 +2344,17 @@
       },
       "empty": {
         "title": "管理できるセッションはまだありません",
-        "desc": "現在のインスタンスセットではセッション記録が見つかりませんでした。"
+        "desc": "現在のインスタンスセットではセッション記録が見つかりませんでした。",
+        "searchTitle": "一致するセッションがありません",
+        "searchDesc": "タイトルのキーワードを調整してください。"
+      },
+      "search": {
+        "titleLabel": "タイトル",
+        "contentLabel": "会話内容",
+        "titlePlaceholder": "タイトルで検索",
+        "contentPlaceholder": "会話内容を検索",
+        "apply": "検索",
+        "clear": "クリア"
       },
       "messages": {
         "pickOne": "少なくとも1件のセッションを選択してください",
@@ -2339,15 +2388,7 @@
         "confirm": "セッションをコピー"
       },
       "repairModal": {
-        "quickTitle": "表示状態を修復",
-        "quickDesc": "公式 Codex の state DB にあるサイドバー表示用セッション記録を更新します。",
-        "deepTitle": "表示状態を修復",
-        "deepDesc": "公式 Codex の state DB にあるサイドバー表示用セッション記録を更新します。",
-        "quickProgressTitle": "修復の進行状況",
-        "deepProgressTitle": "修復の進行状況",
         "running": "修復中...",
-        "startQuick": "修復を開始",
-        "startDeep": "修復を開始",
         "progress": {
           "queued": "修復タスクを開始しています...",
           "collectInstances": "Codex インスタンスを収集しています...",
@@ -2359,15 +2400,20 @@
           "pruneBackups": "古いバックアップを削除しています...",
           "done": "修復が完了しました",
           "writeSqliteProvider": "{{instance}} の SQLite 可視性を書き込み中...",
-          "writeRolloutFiles": "旧セッションファイルへの書き込みをスキップしています...",
+          "writeRolloutFiles": "旧セッションファイルを書き込み中...",
           "writeSqliteTimestamps": "{{instance}} の SQLite 時刻を修正中...",
-          "writeSessionIndex": "旧インデックスへの書き込みをスキップしています..."
+          "writeSessionIndex": "session_index を書き込み中..."
         },
         "targetProvider": "対象 provider",
         "defaultProvider": "既定",
         "loadingProviders": "provider を読み込み中...",
         "noProvider": "provider が見つかりません",
         "providerLoadFailed": "provider 候補の読み込みに失敗しました: {{error}}",
+        "modeTitle": "修復モード",
+        "modeQuick": "高速修復",
+        "modeQuickDesc": "公式 state DB とセッションメタデータの先頭行だけを修正します。通常のアカウント切り替え後に適しています。",
+        "modeDeep": "詳細修復",
+        "modeDeepDesc": "高速修復で足りない場合の検証向けに、現在の完全なメタデータ修復を実行します。",
         "scopeTitle": "セッション範囲",
         "scopeAll": "すべてのセッション",
         "scopeAllDesc": "現在の管理リストの {{count}} 件のセッションを修復します。",
@@ -2503,7 +2549,13 @@
         "switchRequiresBinding": "先に OAuth アカウントを連携してください",
         "clearAction": "連携解除",
         "clearSuccess": "OAuth 連携を解除しました",
-        "clearFailed": "OAuth 連携の解除に失敗しました：{{error}}"
+        "clearFailed": "OAuth 連携の解除に失敗しました：{{error}}",
+        "useLocalGateway": "image_generation を無効化",
+        "localGatewayTooltip": "有効にすると、OAuth 連携済み API Key のテキスト対話はローカルゲートウェイ経由になり、転送前に image_generation ツール宣言を除外します。画像モデルは削除しません。",
+        "localGatewayConfirm": {
+          "title": "image_generation 機能を無効化",
+          "message": "有効にすると、この OAuth 連携済み API Key アカウントの通常のテキスト対話はローカルゲートウェイ経由になり、転送前に image_generation ツール宣言を除外して「Image generation is not enabled」などのエラーを避けます。gpt-image などの画像モデルは削除しません。続行しますか？"
+        }
       }
     },
     "modelProviders": {
@@ -2647,6 +2699,46 @@
         "checkProviderStatus": "プロバイダーのサービス状態、プロキシ、API 互換性を確認してください。",
         "checkModelsApi": "このプロバイダーが OpenAI 互換のモデル一覧レスポンスを返すか確認してください。"
       },
+      "batchTest": {
+        "entry": "一括テスト",
+        "entryHint": "プロバイダーの実チャット能力をまとめてテスト",
+        "selectedCount": "{{count}} 件選択済み",
+        "title": "モデルプロバイダー一括テスト",
+        "selectTitle": "テストするプロバイダーを選択",
+        "selectDesc": "選択したプロバイダーを一時的にローカルゲートウェイへ接続して会話テストし、各プロトコルに合わせて上流へ転送します。",
+        "selectionSummary": "選択 {{selected}} / テスト可能 {{total}}",
+        "emptySelection": "API Key があるプロバイダーを少なくとも 1 件選択してください。",
+        "noApiKey": "API Key なし",
+        "gatewayProtocol": "Chat Completions · ゲートウェイ",
+        "directProtocol": "Responses · ゲートウェイ",
+        "start": "テスト開始",
+        "kicker": "プロバイダーテスト",
+        "resultsTitle": "プロバイダーチャットテスト結果",
+        "totalCount": "プロバイダー {{count}} 件",
+        "progress": "テスト進行",
+        "selectVisible": "表示中を選択",
+        "resultSelectedCount": "{{count}} 件選択済み",
+        "selectFailed": "失敗を選択",
+        "deleteConfirm": "選択した {{providerCount}} 件のプロバイダーを削除しますか？正確に関連付けられた Codex API Key アカウント {{accountCount}} 件も削除されます。",
+        "deleteSuccess": "{{providerCount}} 件のプロバイダーと {{accountCount}} 件の関連アカウントを削除しました。",
+        "deleteFailed": "選択項目の削除に失敗しました：{{error}}",
+        "protocolSummary": "{{protocol}} · {{mode}} · {{model}}",
+        "modelUnknown": "モデル未確定",
+        "promptLabel": "プロンプト",
+        "pendingDesc": "開始待ちです。",
+        "runningDesc": "チャットリクエストを送信中です。",
+        "noReply": "上流から読み取り可能な返信が返りませんでした。",
+        "unknownError": "不明なエラー",
+        "status": {
+          "all": "すべて",
+          "success": "成功",
+          "error": "失敗",
+          "running": "実行中",
+          "pending": "待機中",
+          "completed": "完了"
+        },
+        "officialClientOnlyError": "このプロバイダーは Codex 公式クライアントからのリクエストのみ許可します。ワンクリックテストはローカルゲートウェイ経由になりましたが、上流はこのテストリクエストを拒否しました。公式 Codex 起動後の動作を基準にしてください。"
+      },
       "enableAndStart": "起動",
       "instance": {
         "label": "起動インスタンス",
@@ -2721,6 +2813,15 @@
       "oauthBinding": {
         "desc": "任意です。refresh_token を持つ OAuth アカウントを連携できます。未連携の場合、プロバイダーは元の API Key フローで動作します。",
         "currentProvider": "プロバイダー: {{name}}"
+      },
+      "sort": {
+        "custom": "カスタム順",
+        "customModalTitle": "プロバイダーのカスタム並び替え",
+        "customModalDesc": "プロバイダーをドラッグするか上下ボタンで表示順を調整します。",
+        "customDragHandle": "ドラッグして並び替え",
+        "customMoveUp": "上へ",
+        "customMoveDown": "下へ",
+        "customReset": "順序をリセット"
       }
     },
     "quickSwitch": {
@@ -3305,7 +3406,8 @@
     },
     "claudeRefreshInterval": "クォータ自動更新",
     "claude": {
-      "appPath": "Claude Desktop パス"
+      "appPath": "Claude パス",
+      "appTargetPlaceholder": "Claude.exe のパスまたは shell:AppsFolder\\..."
     }
   },
   "quotaAlert": {
@@ -4619,40 +4721,45 @@
       "claudeAdded": "Claude 追加済み",
       "addToCodex": "Codex に追加",
       "addToClaude": "Claude CLI に追加",
+      "addToClaudeDesktop": "Claude に追加",
+      "addToClaudeCli": "Claude CLI に追加",
       "codexShort": "Codex",
       "claudeShort": "Claude CLI"
+    },
+    "prefill": {
+      "claudeDesktopReady": "APIKEY.FUN の設定を入力しました。Claude への追加を確認してください。"
     },
     "copyKey": "Copy Key​",
     "clearKey": "Clear input​"
   },
   "claude": {
     "import": {
-      "localSuccess": "ローカル Claude Desktop ログインを {{count}} 件取り込みました",
-      "localClient": "現在の Desktop を取り込む",
+      "localSuccess": "ローカル Claude ログインを {{count}} 件取り込みました",
+      "localClient": "現在の Claude を取り込む",
       "jsonLabel": "JSON データ",
       "jsonPlaceholder": "エクスポートした Claude アカウント JSON を貼り付け",
-      "localDesc": "この Mac の公式 Claude Desktop の現在のログイン状態を読み取り、このツールのローカルアカウントスナップショットとして保存します。",
-      "desktopJsonPlaceholder": "エクスポートした Claude Desktop アカウント JSON を貼り付け",
+      "localDesc": "この Mac の公式 Claude の現在のログイン状態を読み取り、このツールのローカルアカウントスナップショットとして保存します。",
+      "desktopJsonPlaceholder": "エクスポートした Claude Gateway アカウント JSON を貼り付け",
       "cliJsonPlaceholder": "エクスポートした Claude CLI アカウント JSON を貼り付け"
     },
     "deleteCurrentDisabled": "現在のアカウントは削除できません",
     "flowNotice": {
       "title": "Claude アカウント管理",
-      "desc": "このツールは Claude Desktop のログイン状態と Anthropic API Key を管理します。Desktop ログインはこのプラットフォームの認証ウィンドウで完了し、まずローカルに保存され、アカウント切替時だけ公式 Claude Desktop に書き戻されます。",
-      "permission": "権限範囲：公式 Claude Desktop のアプリデータディレクトリを読み書きします。API Key と Desktop スナップショットはこのツールのローカルアカウントデータに保存されます。",
-      "network": "ネットワーク範囲：Desktop ログイン画面は claude.ai にアクセスします。アカウント更新では Claude Web 関連 API を呼び出す場合があります。API Key の取り込み自体は通信しません。",
-      "desktopDesc": "このツールは Claude Desktop のサインイン状態を管理します。サインイン状態はまずローカルに保存され、アカウント切替時にのみ公式 Claude Desktop へ書き込まれます。",
+      "desc": "このツールは Claude のログイン状態と Anthropic API Key を管理します。Claude ログインはこのプラットフォームの認証ウィンドウで完了し、まずローカルに保存され、アカウント切替時だけ公式 Claude に書き戻されます。",
+      "permission": "権限範囲：公式 Claude のアプリデータディレクトリを読み書きします。API Key と Claude スナップショットはこのツールのローカルアカウントデータに保存されます。",
+      "network": "ネットワーク範囲：Claude ログイン画面は claude.ai にアクセスします。アカウント更新では Claude Web 関連 API を呼び出す場合があります。API Key の取り込み自体は通信しません。",
+      "desktopDesc": "このツールは Claude のサインイン状態を管理します。サインイン状態はまずローカルに保存され、アカウント切替時にのみ公式 Claude へ書き込まれます。",
       "cliDesc": "このツールは Claude Code OAuth と複数プロバイダーの API Key を管理します。OAuth の切り替えはローカルの Claude Code 設定へ書き込み、API Key は Claude Code settings.json の env に書き込みます。",
-      "desktopPermission": "権限範囲: 公式 Claude Desktop アプリのデータディレクトリの読み書き。Desktop スナップショットはこのツールのローカルアカウントデータに保存されます。",
+      "desktopPermission": "権限範囲: 公式 Claude アプリのデータディレクトリの読み書き。Claude スナップショットはこのツールのローカルアカウントデータに保存されます。",
       "cliPermission": "権限範囲: ローカルの Claude Code 設定ディレクトリと macOS Keychain 内の Claude Code 認証情報を読み書きします。API Key アカウントはこのツールのローカルデータに保存され、切り替えまたは CLI 起動時に settings.json の env へ平文で書き込まれます。",
-      "desktopNetwork": "ネットワーク範囲: Desktop サインインウィンドウは claude.ai を開きます。アカウント更新時に Claude Web エンドポイントへアクセスする場合があります。",
+      "desktopNetwork": "ネットワーク範囲: Claude サインインウィンドウは claude.ai を開きます。アカウント更新時に Claude Web エンドポイントへアクセスする場合があります。",
       "cliNetwork": "ネットワーク範囲: OAuth 認証は Claude 公式の認証ページと token/profile/usage API にアクセスします。API Key 取り込み自体はオフラインで、起動後は Claude CLI が選択したプロバイダーへ接続します。"
     },
     "search": "Claude アカウントを検索...",
     "noAccounts": "Claude アカウントなし",
     "addAccount": {
       "title": "Claude アカウントを追加",
-      "desktopTitle": "Claude Desktop アカウントを追加",
+      "desktopTitle": "Claude アカウントを追加",
       "cliTitle": "Claude CLI アカウントを追加"
     },
     "deleteConfirm": "Claude アカウント {{email}} を削除しますか？",
@@ -4660,11 +4767,11 @@
       "success": "切り替えました"
     },
     "instances": {
-      "unsupportedDescPlatform": "Claude Desktop の複数インスタンスは macOS、Windows、Linux のみ対応しています。",
+      "unsupportedDescPlatform": "Claude の複数インスタンスは macOS、Windows、Linux のみ対応しています。",
       "launchDialogTitle": "インスタンスを起動",
       "launchCommand": "起動コマンド",
       "executeInTerminal": "ターミナルで実行",
-      "startSuccess": "Claude Desktop を起動しました"
+      "startSuccess": "Claude を起動しました"
     },
     "quota": {
       "title": "上限",
@@ -4682,34 +4789,40 @@
       "refreshWithWarning": "上限更新失敗：{{error}}",
       "notUpdated": "使用枠未更新",
       "updated": "更新済み",
-      "notUpdatedShort": "未更新"
+      "notUpdatedShort": "未更新",
+      "openVerification": "認証画面を開く",
+      "openingVerification": "起動中...",
+      "verificationWindowOpened": "Claude 認証画面を開きました。認証後にもう一度使用量を更新してください。",
+      "verificationWindowFailed": "Claude 認証画面を開けませんでした：{{error}}"
     },
     "addTabs": {
       "desktop": "デスク",
       "oauth": "OAuth",
       "apiKey": "APIキー",
-      "import": "ローカル/JSON"
+      "import": "ローカル/JSON",
+      "desktopGateway": "ゲートウェイ"
     },
     "authMode": {
       "oauth": "OAuth モード",
       "setup_token": "セットアップトークン",
       "api_key": "APIキー",
-      "desktop_oauth": "Desktop ログイン"
+      "desktop_oauth": "Claude ログイン"
     },
     "apiKey": {
-      "desc": "Claude CLI API Key を独立した認証情報として保存します。切り替えまたは CLI 起動時にプロバイダーの env を Claude Code settings.json へ書き込み、Claude Desktop のログイン状態には書き込みません。",
+      "desc": "Claude CLI API Key を独立した認証情報として保存します。切り替えまたは CLI 起動時にプロバイダーの env を Claude Code settings.json へ書き込み、Claude のログイン状態には書き込みません。",
       "nameLabel": "アカウント名",
       "namePlaceholder": "任意、例 APIKEY.FUN",
       "keyLabel": "APIキー",
       "placeholder": "プロバイダーの API Key を貼り付け",
       "hide": "API Key を隠す",
       "show": "API Key を表示",
-      "hint": "API Key アカウントは Claude CLI 専用です。Claude Code settings.json に平文の env として書き込まれ、Claude Desktop のログイン状態には影響せず、サブスク使用量の更新にも対応しません。",
+      "hint": "API Key アカウントは Claude CLI 専用です。Claude Code settings.json に平文の env として書き込まれ、Claude のログイン状態には影響せず、サブスク使用量の更新にも対応しません。",
       "importAction": "API Key を取り込む",
       "required": "API Key を入力してください",
+      "templateRequired": "{{label}}を入力してください",
       "importSuccess": "Claude API Key アカウントを取り込みました: {{name}}",
       "quotaUnsupported": "API Key アカウントは更新非対応です",
-      "switchDisabled": "API Key アカウントは Claude Desktop に切り替えできません",
+      "switchDisabled": "API Key アカウントは Claude に切り替えできません",
       "cliUnsupported": "API Key アカウントは Claude CLI を起動できません",
       "providerLabel": "プロバイダー",
       "customProvider": "カスタム",
@@ -4721,28 +4834,49 @@
       "baseUrlInvalid": "Base URL が有効な URL ではありません"
     },
     "desktopOAuth": {
-      "title": "Claude Desktop ログイン",
+      "title": "Claude ログイン",
       "desc": "このツール内で Claude ログイン。Google、Apple、メール、free に対応。",
       "start": "ログインを開く",
-      "hint": "まずローカル保存し、切替時だけ Claude Desktop へ書き込みます。",
+      "preparingRuntime": "ログイン準備中...",
+      "hint": "まずローカル保存し、切替時だけ Claude へ書き込みます。",
+      "runtimeHint": "初回利用時に Electron ログインコンポーネントをローカルアプリデータフォルダへダウンロードして検証する場合があります。インストーラーには同梱せず、以後はキャッシュを再利用します。",
       "nameLabel": "アカウント名",
       "namePlaceholder": "任意、例: Claude Free",
       "waiting": "Claude ウィンドウでログイン後、ここで取込を完了します。",
       "profileDir": "分離 profile ディレクトリ",
       "complete": "取込完了",
-      "localTitle": "現在の Desktop を取込",
-      "localDesc": "現在の Claude Desktop セッションをローカルスナップショットにします。",
+      "localTitle": "現在の Claude を取込",
+      "localDesc": "現在の Claude セッションをローカルスナップショットにします。",
       "localAction": "取込",
-      "localSuccess": "本機 Claude Desktop ログインを取り込みました: {{name}}",
-      "importSuccess": "Claude Desktop ログインを取り込みました: {{name}}",
-      "switchHint": "公式 Claude Desktop へ切替",
-      "planUnknown": "プラン不明"
+      "localSuccess": "本機 Claude ログインを取り込みました: {{name}}",
+      "importSuccess": "Claude ログインを取り込みました: {{name}}",
+      "switchHint": "公式 Claude へ切替",
+      "planUnknown": "プラン不明",
+      "progress": {
+        "start": "ログイン処理を準備中",
+        "profile": "分離 profile を作成中",
+        "resolveRuntime": "ログインコンポーネントを検索中",
+        "checkCache": "ローカルコンポーネントキャッシュを確認中",
+        "cached": "ローカルコンポーネントキャッシュを使用中",
+        "downloadStart": "コンポーネントのダウンロードを開始中",
+        "downloading": "ログインコンポーネントをダウンロード中",
+        "downloaded": "ログインコンポーネントのダウンロード完了",
+        "verify": "コンポーネントの整合性を検証中",
+        "extract": "ログインコンポーネントを展開中",
+        "runtimeReady": "ログインコンポーネントの準備完了",
+        "launch": "Claude ログインウィンドウを起動中",
+        "ready": "ログインウィンドウを開きました",
+        "default": "ログインコンポーネントを準備中",
+        "bytesWithTotal": "{{total}} 中 {{downloaded}} ダウンロード済み",
+        "bytesOnly": "{{downloaded}} ダウンロード済み",
+        "hint": "初回準備後はローカルキャッシュを直接再利用します。"
+      }
     },
     "oauth": {
       "title": "Claude OAuth 認可",
       "desc": "Claude 公式 OAuth 認可ページを開き、完了後にコールバック URL または code を貼り付けてアカウントをインポートします。",
       "start": "OAuth 認可",
-      "proRequiredHint": "Claude 公式 OAuth は通常 Claude Code の認可に使われます。アップグレード画面や権限なし画面で止まる場合は、Claude Desktop ログインを使用してください。",
+      "proRequiredHint": "Claude 公式 OAuth は通常 Claude Code の認可に使われます。アップグレード画面や権限なし画面で止まる場合は、Claude ログインを使用してください。",
       "openInstruction": "下のボタンをクリックし、ブラウザで Claude OAuth 認可を完了してください。",
       "waiting": "認可完了後、最終ページの URL または表示された code を下に貼り付けてください。",
       "authUrl": "認可リンク",
@@ -4762,7 +4896,7 @@
       "updateFailed": "サブスク表示の更新に失敗しました：{{error}}"
     },
     "legacyOAuth": {
-      "switchDisabled": "旧 OAuth アカウントは Claude Desktop に切り替えできません",
+      "switchDisabled": "旧 OAuth アカウントは Claude に切り替えできません",
       "quotaUnsupported": "旧 OAuth アカウントは更新に対応していません",
       "cliUnsupported": "旧 OAuth アカウントでは Claude CLI を起動できません"
     },
@@ -4801,9 +4935,51 @@
       "desktop": "Claude デスクトップ",
       "cli": "Claude コマンドライン"
     },
-    "searchDesktop": "Claude Desktop アカウントを検索...",
+    "searchDesktop": "Claude アカウントを検索...",
     "searchCli": "Claude CLI アカウントを検索...",
-    "noDesktopAccounts": "Claude Desktop アカウントはまだありません",
-    "noCliAccounts": "Claude CLI アカウントはまだありません"
+    "noDesktopAccounts": "Claude アカウントはまだありません",
+    "noCliAccounts": "Claude CLI アカウントはまだありません",
+    "desktopGateway": {
+      "label": "ゲートウェイ",
+      "authScheme": "認証方式",
+      "importAction": "Gatewayをインポート",
+      "importSuccess": "Claude Gatewayアカウントをインポートしました: {{name}}",
+      "baseUrlRequired": "Gateway Base URLを入力してください",
+      "noQuota": "GatewayアカウントはClaudeサブスク容量を表示しません",
+      "desc": "Gateway API KeyをClaude 3P設定として保存します。切り替え時に公式Claude設定へ書き込み、Claudeを起動します。",
+      "hint": "GatewayアカウントはClaudeサブスク情報を読みません。API Keyは公式3P設定としてローカルClaudeに書き込まれます。",
+      "modelsLabel": "モデルカタログ",
+      "modelsEmpty": "この Gateway はモデルを返しませんでした。",
+      "modelsLoaded": "{{count}} 個のモデルを取得しました。保存前に編集できます。",
+      "modelsLoadFailed": "モデルの取得に失敗しました：{{error}}。",
+      "usingPresetMappings": "プリセットの対応を使用しています。保存前に編集できます。",
+      "manualModels": "手動モデル",
+      "modelsPlaceholder": "1行に1つのモデルID",
+      "modelsLoading": "モデルカタログを取得中...",
+      "modelsRequired": "モデルカタログを入力してください",
+      "editTitle": "Claude Gateway を編集",
+      "updateAction": "Gateway を保存",
+      "updateSuccess": "Claude Gateway アカウントを更新しました：{{name}}",
+      "connectionMode": "接続方式",
+      "modeDirect": "直結",
+      "modeLocalMapping": "ローカル変換",
+      "mappingsRequired": "モデル対応を設定してください",
+      "mappingsIncomplete": "モデル対応を完成してください",
+      "mappingDesktopModelDuplicated": "Claude モデル名は重複できません：{{model}}",
+      "mappingDesktopModelInvalid": "対応先の Claude モデル名は Claude が認識できる必要があります",
+      "directModelsInvalid": "直結モードでは Claude が認識できる Claude モデル名のみ使用できます",
+      "desktopModelPlaceholder": "Claude のモデル名",
+      "upstreamModelPlaceholder": "上流の実モデル名",
+      "addMapping": "対応を追加",
+      "mappingSummary": "{{count}} 個の対応を設定済み",
+      "mappingSummaryHint": "保存前に確認または編集できます。",
+      "editMappings": "対応を編集",
+      "moreMappings": "ほか {{count}} 件",
+      "mappingEditorTitle": "モデル対応",
+      "hideMappings": "折りたたむ",
+      "labelOverridePlaceholder": "メニュー表示名",
+      "supports1mLabel": "1M 対応を宣言",
+      "supports1mShort": "1M対応"
+    }
   }
 }

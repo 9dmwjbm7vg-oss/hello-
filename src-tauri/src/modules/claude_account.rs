@@ -1,6 +1,7 @@
 use crate::models::claude::{
-    ClaudeAccount, ClaudeAccountIndex, ClaudeAuthMode, ClaudeDesktopLoginStartResponse,
-    ClaudeOAuthStartResponse, ClaudeQuota, ClaudeQuotaErrorInfo,
+    ClaudeAccount, ClaudeAccountIndex, ClaudeAuthMode, ClaudeDesktopGatewayModel,
+    ClaudeDesktopGatewayModelMapping, ClaudeDesktopGatewayModelsResult,
+    ClaudeDesktopLoginStartResponse, ClaudeOAuthStartResponse, ClaudeQuota, ClaudeQuotaErrorInfo,
 };
 use crate::modules::{account, atomic_write, logger};
 #[cfg(target_os = "macos")]
@@ -22,12 +23,13 @@ use serde_json::{json, Value};
 #[cfg(target_os = "macos")]
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::fs;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::fs::{self, File};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::Manager;
+use tauri::{AppHandle, Emitter, Manager};
 use url::{form_urlencoded, Url};
 
 const ACCOUNTS_INDEX_FILE: &str = "claude_accounts.json";
@@ -73,13 +75,20 @@ const CLAUDE_DESKTOP_LOGIN_STATE_FILE: &str = "claude_desktop_login_pending.json
 const CLAUDE_DESKTOP_PROFILES_DIR: &str = "claude_desktop_profiles";
 const CLAUDE_DESKTOP_LOGIN_DIR: &str = "claude_desktop_login";
 const CLAUDE_DESKTOP_BACKUPS_DIR: &str = "claude_desktop_backups";
+const CLAUDE_DESKTOP_CONFIG_FILE_NAME: &str = "claude_desktop_config.json";
+const CLAUDE_DESKTOP_CONFIG_LIBRARY_DIR: &str = "configLibrary";
+const CLAUDE_DESKTOP_THREEP_DIR_NAME: &str = "Claude-3p";
 const CLAUDE_DESKTOP_AUTH_HELPER_SCRIPT: &str = "scripts/claude-desktop-auth-helper.cjs";
 const CLAUDE_DESKTOP_AUTH_STATUS_FILE: &str = "claude_desktop_auth_status.json";
 const CLAUDE_DESKTOP_AUTH_EXPORT_FILE: &str = "claude_desktop_auth_export.json";
 const CLAUDE_DESKTOP_COOKIE_EXPORT_FILE: &str = "claude_desktop_cookie_probe_cookies.json";
+const CLAUDE_DESKTOP_LOGIN_PROGRESS_EVENT: &str = "claude:desktop-login-progress";
+const CLAUDE_DESKTOP_ELECTRON_RUNTIME_DIR: &str = "electron_runtime";
+const CLAUDE_DESKTOP_ELECTRON_VERSION: &str = "42.4.0";
 const CLAUDE_DESKTOP_BUNDLE_ID_MACOS: &str = "com.anthropic.claudefordesktop";
 const CLAUDE_DESKTOP_LOGIN_TIMEOUT_SECONDS: i64 = 30 * 60;
 const CLAUDE_DESKTOP_AUTH_EXPORT_WAIT_SECONDS: u64 = 8;
+const CLAUDE_DESKTOP_HIDDEN_PROBE_COOLDOWN_SECONDS: u64 = 10 * 60;
 const CLAUDE_DESKTOP_REQUIRED_COOKIE_NAMES: &[&str] = &["sessionKey", "lastActiveOrg"];
 const CHROMIUM_EPOCH_OFFSET_MS: i64 = 11_644_473_600_000;
 const CLAUDE_DESKTOP_LOCAL_PROFILE_MAX_FILES: usize = 600;
@@ -107,7 +116,7 @@ const CLAUDE_DESKTOP_PROFILE_ITEMS: &[&str] = &[
     "Service Worker",
     "ant-did",
     "config.json",
-    "claude_desktop_config.json",
+    CLAUDE_DESKTOP_CONFIG_FILE_NAME,
 ];
 static CLAUDE_ACCOUNT_INDEX_LOCK: std::sync::LazyLock<Mutex<()>> =
     std::sync::LazyLock::new(|| Mutex::new(()));
@@ -116,6 +125,10 @@ static CLAUDE_PENDING_OAUTH_LOGIN: std::sync::LazyLock<Mutex<Option<PendingClaud
 static CLAUDE_PENDING_DESKTOP_LOGIN: std::sync::LazyLock<
     Mutex<Option<PendingClaudeDesktopLoginState>>,
 > = std::sync::LazyLock::new(|| Mutex::new(None));
+static CLAUDE_DESKTOP_ELECTRON_RUNTIME_LOCK: std::sync::LazyLock<Mutex<()>> =
+    std::sync::LazyLock::new(|| Mutex::new(()));
+static CLAUDE_DESKTOP_HIDDEN_PROBE_ATTEMPTS: std::sync::LazyLock<Mutex<HashMap<String, Instant>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 static EMAIL_RE: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
     Regex::new(r"(?i)[a-z0-9._%+\-]{1,64}@[a-z0-9.\-]{2,253}\.[a-z]{2,24}")
         .expect("valid email regex")
@@ -506,7 +519,7 @@ fn merge_desktop_account_fields(base: &ClaudeAccount, incoming: &ClaudeAccount) 
         .organization_name
         .as_deref()
         .and_then(|value| normalize_non_empty(Some(value)))
-        .map(|value| !value.eq_ignore_ascii_case("Claude Desktop"))
+        .map(|value| !value.eq_ignore_ascii_case("Claude"))
         .unwrap_or(false)
     {
         merged.organization_name = incoming.organization_name.clone();
@@ -575,7 +588,7 @@ fn remove_desktop_snapshot_if_unused(snapshot: Option<&str>, keep_snapshot: Opti
     if snapshot_path.exists() {
         if let Err(error) = remove_path_if_exists(&snapshot_path) {
             logger::log_warn(&format!(
-                "[Claude Desktop] 删除重复账号快照失败: path={}, error={}",
+                "[Claude] 删除重复账号快照失败: path={}, error={}",
                 snapshot_path.display(),
                 error
             ));
@@ -588,7 +601,7 @@ fn delete_account_file_silent(account_id: &str) {
         if path.exists() {
             if let Err(error) = fs::remove_file(&path) {
                 logger::log_warn(&format!(
-                    "[Claude Desktop] 删除重复账号文件失败: path={}, error={}",
+                    "[Claude] 删除重复账号文件失败: path={}, error={}",
                     path.display(),
                     error
                 ));
@@ -629,9 +642,10 @@ fn save_desktop_account_with_dedupe(incoming: ClaudeAccount) -> Result<ClaudeAcc
 }
 
 fn dedupe_desktop_accounts(accounts: Vec<ClaudeAccount>) -> Result<Vec<ClaudeAccount>, String> {
-    let current_id = crate::modules::provider_current_state::get_current_account_id("claude")
-        .ok()
-        .flatten();
+    let current_id =
+        crate::modules::provider_current_state::get_current_account_id("claude_desktop_account")
+            .ok()
+            .flatten();
     let mut kept: Vec<ClaudeAccount> = Vec::with_capacity(accounts.len());
     let mut removed_ids = Vec::new();
     let mut rewired_current: Option<String> = None;
@@ -688,12 +702,12 @@ fn dedupe_desktop_accounts(accounts: Vec<ClaudeAccount>) -> Result<Vec<ClaudeAcc
     save_index(&index)?;
     if let Some(next_current) = rewired_current {
         let _ = crate::modules::provider_current_state::set_current_account_id(
-            "claude",
+            "claude_desktop_account",
             Some(next_current.as_str()),
         );
     }
     logger::log_info(&format!(
-        "[Claude Desktop] 已合并重复账号: removed={}",
+        "[Claude] 已合并重复账号: removed={}",
         removed_ids.join(",")
     ));
     Ok(kept)
@@ -706,6 +720,14 @@ pub fn list_accounts_checked() -> Result<Vec<ClaudeAccount>, String> {
         if let Some(account) = load_account_file(&summary.id) {
             let mut account = account;
             let mut should_save = false;
+            match repair_desktop_profile_dir(&mut account) {
+                Ok(true) => should_save = true,
+                Ok(false) => {}
+                Err(error) => logger::log_warn(&format!(
+                    "[Claude] Desktop profile 路径自动修复失败: account_id={}, error={}",
+                    account.id, error
+                )),
+            }
             if normalize_account_plan_from_snapshots(&mut account) {
                 should_save = true;
             }
@@ -728,6 +750,9 @@ pub fn list_accounts_checked() -> Result<Vec<ClaudeAccount>, String> {
             if slim_claude_account_snapshots(&mut account) {
                 should_save = true;
             }
+            if normalize_cached_desktop_quota_from_raw(&mut account) {
+                should_save = true;
+            }
             if should_save {
                 if let Err(error) = save_account_and_index(account.clone()) {
                     logger::log_warn(&format!(
@@ -743,6 +768,14 @@ pub fn list_accounts_checked() -> Result<Vec<ClaudeAccount>, String> {
 }
 
 fn save_account_and_index(mut account: ClaudeAccount) -> Result<ClaudeAccount, String> {
+    if account.auth_mode == ClaudeAuthMode::DesktopOAuth {
+        if let Err(error) = repair_desktop_profile_dir(&mut account) {
+            logger::log_warn(&format!(
+                "[Claude] 保存前修复 Desktop profile 路径失败: account_id={}, error={}",
+                account.id, error
+            ));
+        }
+    }
     slim_claude_account_snapshots(&mut account);
     write_account_file(&account)?;
     let mut index = load_index()?;
@@ -785,19 +818,143 @@ fn to_desktop_login_start_response(
 
 fn get_desktop_profiles_dir() -> Result<PathBuf, String> {
     let dir = get_data_dir()?.join(CLAUDE_DESKTOP_PROFILES_DIR);
-    fs::create_dir_all(&dir).map_err(|e| format!("创建 Claude Desktop 账号快照目录失败: {}", e))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("创建 Claude 账号快照目录失败: {}", e))?;
     Ok(dir)
+}
+
+fn desktop_profile_has_valid_cookies(profile_dir: &Path) -> bool {
+    if !profile_dir.exists() {
+        return false;
+    }
+    desktop_cookie_path_candidates(profile_dir)
+        .into_iter()
+        .any(|cookies_path| {
+            cookies_path.exists()
+                && matches!(
+                    cookies_db_has_required_desktop_session(&cookies_path),
+                    Ok(true)
+                )
+        })
+}
+
+fn desktop_profile_snapshot_id_from_path(path: &Path) -> Option<String> {
+    let components = path
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy().to_string())
+        .collect::<Vec<_>>();
+    components
+        .windows(2)
+        .rev()
+        .find_map(|pair| {
+            pair.first()
+                .filter(|name| name.eq_ignore_ascii_case(CLAUDE_DESKTOP_PROFILES_DIR))
+                .and_then(|_| pair.get(1))
+                .and_then(|snapshot| normalize_non_empty(Some(snapshot.as_str())))
+        })
+        .or_else(|| {
+            path.file_name()
+                .and_then(|value| value.to_str())
+                .and_then(|value| normalize_non_empty(Some(value)))
+                .filter(|value| value.starts_with("claude_desktop_"))
+        })
+        .or_else(|| {
+            let parts = path
+                .to_string_lossy()
+                .split(['/', '\\'])
+                .map(str::to_string)
+                .collect::<Vec<_>>();
+            parts.windows(2).rev().find_map(|pair| {
+                pair.first()
+                    .filter(|name| name.eq_ignore_ascii_case(CLAUDE_DESKTOP_PROFILES_DIR))
+                    .and_then(|_| pair.get(1))
+                    .and_then(|snapshot| normalize_non_empty(Some(snapshot.as_str())))
+            })
+        })
+}
+
+fn desktop_profile_repair_candidates(account: &ClaudeAccount) -> Result<Vec<PathBuf>, String> {
+    let profiles_dir = get_desktop_profiles_dir()?;
+    let mut candidates = Vec::new();
+    if let Some(raw_path) = account
+        .desktop_profile_dir
+        .as_deref()
+        .and_then(|value| normalize_non_empty(Some(value)))
+    {
+        let original = PathBuf::from(raw_path);
+        candidates.push(original.clone());
+        if let Some(snapshot_id) = desktop_profile_snapshot_id_from_path(&original) {
+            candidates.push(profiles_dir.join(snapshot_id));
+        }
+    }
+    candidates.push(profiles_dir.join(&account.id));
+
+    let mut seen = HashSet::new();
+    candidates.retain(|candidate| seen.insert(candidate.to_string_lossy().to_string()));
+    Ok(candidates)
+}
+
+fn repair_desktop_profile_dir(account: &mut ClaudeAccount) -> Result<bool, String> {
+    if account.auth_mode != ClaudeAuthMode::DesktopOAuth {
+        return Ok(false);
+    }
+    let current = account
+        .desktop_profile_dir
+        .as_deref()
+        .and_then(|value| normalize_non_empty(Some(value)))
+        .map(PathBuf::from);
+    if current
+        .as_ref()
+        .map(|path| desktop_profile_has_valid_cookies(path))
+        .unwrap_or(false)
+    {
+        return Ok(false);
+    }
+
+    for candidate in desktop_profile_repair_candidates(account)? {
+        if !desktop_profile_has_valid_cookies(&candidate) {
+            continue;
+        }
+        let repaired = candidate.to_string_lossy().to_string();
+        if account.desktop_profile_dir.as_deref() != Some(repaired.as_str()) {
+            logger::log_info(&format!(
+                "[Claude] 已修复 Desktop profile 路径: account_id={}, path={}",
+                account.id,
+                candidate.display()
+            ));
+            account.desktop_profile_dir = Some(repaired);
+            return Ok(true);
+        }
+        return Ok(false);
+    }
+    Ok(false)
+}
+
+fn resolve_valid_desktop_profile_dir(account: &mut ClaudeAccount) -> Result<PathBuf, String> {
+    let _ = repair_desktop_profile_dir(account)?;
+    let profile_dir = account
+        .desktop_profile_dir
+        .as_deref()
+        .and_then(|value| normalize_non_empty(Some(value)))
+        .map(PathBuf::from)
+        .ok_or_else(|| "Claude 账号缺少 profile 快照，请重新登录或重新导入。".to_string())?;
+    if desktop_profile_has_valid_cookies(&profile_dir) {
+        return Ok(profile_dir);
+    }
+    Err(format!(
+        "Claude profile 快照不可用，请重新登录或重新导入: {}",
+        profile_dir.display()
+    ))
 }
 
 fn get_desktop_login_root_dir() -> Result<PathBuf, String> {
     let dir = get_data_dir()?.join(CLAUDE_DESKTOP_LOGIN_DIR);
-    fs::create_dir_all(&dir).map_err(|e| format!("创建 Claude Desktop 登录工作目录失败: {}", e))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("创建 Claude 登录工作目录失败: {}", e))?;
     Ok(dir)
 }
 
 fn get_desktop_backups_dir() -> Result<PathBuf, String> {
     let dir = get_data_dir()?.join(CLAUDE_DESKTOP_BACKUPS_DIR);
-    fs::create_dir_all(&dir).map_err(|e| format!("创建 Claude Desktop 切号备份目录失败: {}", e))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("创建 Claude 切号备份目录失败: {}", e))?;
     Ok(dir)
 }
 
@@ -823,6 +980,127 @@ pub fn get_default_claude_desktop_user_data_dir() -> Result<PathBuf, String> {
     }
 
     Ok(standard_dir)
+}
+
+#[derive(Debug, Clone)]
+struct ClaudeDesktopGatewayConfigPaths {
+    normal_config_path: PathBuf,
+    threep_config_path: PathBuf,
+    config_library_dir: PathBuf,
+}
+
+impl ClaudeDesktopGatewayConfigPaths {
+    fn config_library_meta_path(&self) -> PathBuf {
+        self.config_library_dir.join("_meta.json")
+    }
+}
+
+fn get_default_claude_desktop_threep_user_data_dir(normal_dir: &Path) -> Result<PathBuf, String> {
+    if let Ok(value) = std::env::var("CLAUDE_DESKTOP_THREEP_USER_DATA_DIR") {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            return Ok(PathBuf::from(trimmed));
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let _ = normal_dir;
+        let local_data_dir =
+            dirs::data_local_dir().ok_or_else(|| "无法获取系统本地应用数据目录".to_string())?;
+        return Ok(local_data_dir.join(CLAUDE_DESKTOP_THREEP_DIR_NAME));
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        if normal_dir
+            .file_name()
+            .and_then(|value| value.to_str())
+            .map(|name| name.eq_ignore_ascii_case("Claude"))
+            .unwrap_or(false)
+        {
+            if let Some(parent) = normal_dir.parent() {
+                return Ok(parent.join(CLAUDE_DESKTOP_THREEP_DIR_NAME));
+            }
+        }
+
+        let data_dir = dirs::data_dir().ok_or_else(|| "无法获取系统应用数据目录".to_string())?;
+        Ok(data_dir.join(CLAUDE_DESKTOP_THREEP_DIR_NAME))
+    }
+}
+
+fn desktop_gateway_config_paths_from_dirs(
+    normal_dir: &Path,
+    threep_dir: &Path,
+) -> ClaudeDesktopGatewayConfigPaths {
+    ClaudeDesktopGatewayConfigPaths {
+        normal_config_path: normal_dir.join(CLAUDE_DESKTOP_CONFIG_FILE_NAME),
+        threep_config_path: threep_dir.join(CLAUDE_DESKTOP_CONFIG_FILE_NAME),
+        config_library_dir: threep_dir.join(CLAUDE_DESKTOP_CONFIG_LIBRARY_DIR),
+    }
+}
+
+fn get_default_claude_desktop_gateway_config_paths(
+) -> Result<ClaudeDesktopGatewayConfigPaths, String> {
+    let normal_dir = get_default_claude_desktop_user_data_dir()?;
+    let threep_dir = get_default_claude_desktop_threep_user_data_dir(&normal_dir)?;
+    Ok(desktop_gateway_config_paths_from_dirs(
+        &normal_dir,
+        &threep_dir,
+    ))
+}
+
+fn validate_desktop_deployment_mode(config_path: &Path, expected_mode: &str) -> Result<(), String> {
+    let config = read_config_file(config_path)?
+        .ok_or_else(|| format!("Claude Desktop 配置未写入: {}", config_path.display()))?;
+    let actual_mode = config
+        .get("deploymentMode")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if actual_mode.eq_ignore_ascii_case(expected_mode) {
+        return Ok(());
+    }
+    Err(format!(
+        "Claude Desktop deploymentMode 校验失败: path={}, expected={}, actual={}",
+        config_path.display(),
+        expected_mode,
+        actual_mode
+    ))
+}
+
+fn validate_desktop_gateway_meta(meta_path: &Path, expected_config_id: &str) -> Result<(), String> {
+    let meta = read_config_file(meta_path)?
+        .ok_or_else(|| format!("Claude Gateway _meta.json 未写入: {}", meta_path.display()))?;
+    let applied_id = meta.get("appliedId").and_then(Value::as_str).unwrap_or("");
+    if applied_id != expected_config_id {
+        return Err(format!(
+            "Claude Gateway appliedId 校验失败: path={}, expected={}, actual={}",
+            meta_path.display(),
+            expected_config_id,
+            applied_id
+        ));
+    }
+    let has_entry = meta
+        .get("entries")
+        .and_then(Value::as_array)
+        .map(|entries| {
+            entries.iter().any(|entry| {
+                entry
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .map(|id| id == expected_config_id)
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false);
+    if has_entry {
+        return Ok(());
+    }
+    Err(format!(
+        "Claude Gateway entries 校验失败: path={}, missing_id={}",
+        meta_path.display(),
+        expected_config_id
+    ))
 }
 
 #[cfg(target_os = "windows")]
@@ -856,12 +1134,6 @@ fn find_windows_store_claude_desktop_user_data_dir() -> Option<PathBuf> {
 }
 
 pub fn get_default_claude_code_config_dir() -> Result<PathBuf, String> {
-    if let Ok(value) = std::env::var("CLAUDE_CONFIG_DIR") {
-        let trimmed = value.trim();
-        if !trimmed.is_empty() {
-            return Ok(PathBuf::from(trimmed));
-        }
-    }
     let home = dirs::home_dir().ok_or_else(|| "无法获取用户主目录".to_string())?;
     Ok(home.join(".claude"))
 }
@@ -1093,7 +1365,7 @@ fn set_pending_desktop_login(state: Option<PendingClaudeDesktopLoginState>) {
     };
     if let Err(error) = result {
         logger::log_warn(&format!(
-            "[Claude Desktop] 持久化登录 pending 状态失败，已忽略: {}",
+            "[Claude] 持久化登录 pending 状态失败，已忽略: {}",
             error
         ));
     }
@@ -1114,7 +1386,7 @@ fn load_pending_desktop_login_from_disk() -> Option<PendingClaudeDesktopLoginSta
         Ok(None) => None,
         Err(error) => {
             logger::log_warn(&format!(
-                "[Claude Desktop] 读取登录 pending 状态失败，已忽略: {}",
+                "[Claude] 读取登录 pending 状态失败，已忽略: {}",
                 error
             ));
             let _ = crate::modules::oauth_pending_state::clear(CLAUDE_DESKTOP_LOGIN_STATE_FILE);
@@ -1137,16 +1409,16 @@ fn get_pending_desktop_login_for(login_id: &str) -> Result<PendingClaudeDesktopL
         .lock()
         .ok()
         .and_then(|guard| guard.as_ref().cloned())
-        .ok_or_else(|| "Claude Desktop 登录流程不存在，请重新开始".to_string())?;
+        .ok_or_else(|| "Claude 登录流程不存在，请重新开始".to_string())?;
     if state.login_id != login_id {
-        return Err("Claude Desktop 登录会话已变更，请重新开始".to_string());
+        return Err("Claude 登录会话已变更，请重新开始".to_string());
     }
     if state.cancelled {
-        return Err("Claude Desktop 登录已取消".to_string());
+        return Err("Claude 登录已取消".to_string());
     }
     if now_ts() > state.expires_at {
         clear_pending_desktop_login_if_matches(login_id);
-        return Err("Claude Desktop 登录已超时，请重新开始".to_string());
+        return Err("Claude 登录已超时，请重新开始".to_string());
     }
     Ok(state)
 }
@@ -1216,6 +1488,27 @@ fn build_api_key_display_name(
     format!("API Key {}", suffix)
 }
 
+fn build_desktop_gateway_account_id(api_key: &str, api_base_url: &str) -> String {
+    let identity = format!("{}:{}", api_base_url.trim().to_ascii_lowercase(), api_key);
+    format!(
+        "claude_desktop_gateway_{:x}",
+        md5::compute(identity.as_bytes())
+    )
+}
+
+fn normalize_desktop_gateway_auth_scheme(value: Option<&str>) -> String {
+    match value
+        .and_then(|item| normalize_non_empty(Some(item)))
+        .map(|item| item.to_ascii_lowercase().replace('_', "-"))
+        .as_deref()
+    {
+        Some("auto") => "auto".to_string(),
+        Some("x-api-key") => "x-api-key".to_string(),
+        Some("sso") => "sso".to_string(),
+        _ => "bearer".to_string(),
+    }
+}
+
 fn normalize_api_provider_base_url(raw: Option<&str>) -> Result<Option<String>, String> {
     let Some(value) = raw.and_then(|value| normalize_non_empty(Some(value))) else {
         return Ok(None);
@@ -1225,6 +1518,138 @@ fn normalize_api_provider_base_url(raw: Option<&str>) -> Result<Option<String>, 
         return Err("供应商 Base URL 仅支持 http/https".to_string());
     }
     Ok(Some(value.trim_end_matches('/').to_string()))
+}
+
+fn claude_desktop_gateway_models_url(base_url: &str) -> Result<String, String> {
+    let trimmed = base_url.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return Err("PROVIDER_BASE_URL_INVALID".to_string());
+    }
+    let mut url = Url::parse(trimmed).map_err(|_| "PROVIDER_BASE_URL_INVALID".to_string())?;
+    match url.scheme() {
+        "http" | "https" => {}
+        _ => return Err("PROVIDER_BASE_URL_INVALID".to_string()),
+    }
+    let path = url.path().trim_end_matches('/');
+    let next_path = if path.is_empty() || path == "/" {
+        "/v1/models".to_string()
+    } else if path.ends_with("/v1") || path == "/v1" {
+        format!("{}/models", path)
+    } else {
+        format!("{}/v1/models", path)
+    };
+    url.set_path(&next_path);
+    url.set_query(None);
+    Ok(url.to_string())
+}
+
+fn parse_desktop_gateway_models(body: &Value) -> Vec<ClaudeDesktopGatewayModel> {
+    let mut seen = BTreeSet::new();
+    body.get("data")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    let id = item.get("id").and_then(Value::as_str)?.trim();
+                    if id.is_empty() {
+                        return None;
+                    }
+                    let key = id.to_ascii_lowercase();
+                    if !seen.insert(key) {
+                        return None;
+                    }
+                    Some(ClaudeDesktopGatewayModel {
+                        id: id.to_string(),
+                        display_name: item
+                            .get("display_name")
+                            .or_else(|| item.get("displayName"))
+                            .and_then(Value::as_str)
+                            .map(str::trim)
+                            .filter(|value| !value.is_empty())
+                            .map(str::to_string),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+async fn list_desktop_gateway_models_with_scheme(
+    base_url: &str,
+    api_key: &str,
+    auth_scheme: &str,
+) -> Result<ClaudeDesktopGatewayModelsResult, String> {
+    let url = claude_desktop_gateway_models_url(base_url)?;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| format!("CREATE_HTTP_CLIENT_FAILED: {}", e))?;
+    let started = Instant::now();
+    let mut request = client.get(&url).header(ACCEPT, "application/json");
+    if auth_scheme == "x-api-key" {
+        request = request.header("x-api-key", api_key);
+    } else {
+        request = request.bearer_auth(api_key);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|e| format!("PROVIDER_MODELS_NETWORK_FAILED: {}", e))?;
+    let latency_ms = started.elapsed().as_millis().try_into().unwrap_or(u64::MAX);
+    let status = response.status();
+    let text = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!(
+            "PROVIDER_MODELS_HTTP_{}: {}",
+            status.as_u16(),
+            text.chars().take(300).collect::<String>()
+        ));
+    }
+    let parsed = serde_json::from_str::<Value>(&text)
+        .map_err(|e| format!("PROVIDER_MODELS_PARSE_FAILED: {}", e))?;
+    let models = parse_desktop_gateway_models(&parsed);
+    let has_claude_models = models
+        .iter()
+        .any(|model| crate::modules::claude_desktop_gateway::is_claude_desktop_model(&model.id));
+    Ok(ClaudeDesktopGatewayModelsResult {
+        models,
+        latency_ms,
+        recommended_mode: Some(
+            if has_claude_models {
+                "direct"
+            } else {
+                "local_mapping"
+            }
+            .to_string(),
+        ),
+        has_claude_models,
+    })
+}
+
+pub async fn list_desktop_gateway_models(
+    base_url: &str,
+    api_key: &str,
+    auth_scheme: Option<&str>,
+) -> Result<ClaudeDesktopGatewayModelsResult, String> {
+    let api_key = normalize_claude_api_key(api_key, false)?;
+    let base_url = normalize_api_provider_base_url(Some(base_url))?
+        .ok_or_else(|| "请输入 Gateway Base URL".to_string())?;
+    let auth_scheme = normalize_desktop_gateway_auth_scheme(auth_scheme);
+    if auth_scheme == "auto" {
+        match list_desktop_gateway_models_with_scheme(&base_url, &api_key, "bearer").await {
+            Ok(result) => Ok(result),
+            Err(error)
+                if error.starts_with("PROVIDER_MODELS_HTTP_401")
+                    || error.starts_with("PROVIDER_MODELS_HTTP_403") =>
+            {
+                list_desktop_gateway_models_with_scheme(&base_url, &api_key, "x-api-key").await
+            }
+            Err(error) => Err(error),
+        }
+    } else {
+        list_desktop_gateway_models_with_scheme(&base_url, &api_key, &auth_scheme).await
+    }
 }
 
 fn normalize_api_key_field(value: Option<&str>, api_base_url: Option<&str>) -> String {
@@ -1509,6 +1934,14 @@ fn derive_account_from_snapshots(
         api_key_field: None,
         api_model_catalog: None,
         api_extra_env: None,
+        desktop_gateway_auth_scheme: None,
+        desktop_gateway_credential_kind: None,
+        desktop_gateway_config_id: None,
+        desktop_gateway_profile_dir: None,
+        desktop_gateway_models: None,
+        desktop_gateway_connection_mode: None,
+        desktop_gateway_upstream_models: None,
+        desktop_gateway_model_mappings: None,
         desktop_profile_dir: None,
         desktop_profile_imported_at: None,
         claude_credentials_raw: None,
@@ -1542,6 +1975,14 @@ fn derive_account_from_snapshots(
     account.api_key_field = None;
     account.api_model_catalog = None;
     account.api_extra_env = None;
+    account.desktop_gateway_auth_scheme = None;
+    account.desktop_gateway_credential_kind = None;
+    account.desktop_gateway_config_id = None;
+    account.desktop_gateway_profile_dir = None;
+    account.desktop_gateway_models = None;
+    account.desktop_gateway_connection_mode = None;
+    account.desktop_gateway_upstream_models = None;
+    account.desktop_gateway_model_mappings = None;
     account.claude_credentials_raw = Some(credentials_raw);
     account.claude_config_raw = Some(config_raw);
     account.last_used = now;
@@ -1625,6 +2066,14 @@ pub fn import_api_key(
         api_key_field: None,
         api_model_catalog: None,
         api_extra_env: None,
+        desktop_gateway_auth_scheme: None,
+        desktop_gateway_credential_kind: None,
+        desktop_gateway_config_id: None,
+        desktop_gateway_profile_dir: None,
+        desktop_gateway_models: None,
+        desktop_gateway_connection_mode: None,
+        desktop_gateway_upstream_models: None,
+        desktop_gateway_model_mappings: None,
         desktop_profile_dir: None,
         desktop_profile_imported_at: None,
         claude_credentials_raw: None,
@@ -1673,6 +2122,14 @@ pub fn import_api_key(
     account.api_key_field = Some(api_key_field.clone());
     account.api_model_catalog = api_model_catalog.clone();
     account.api_extra_env = api_extra_env.clone();
+    account.desktop_gateway_auth_scheme = None;
+    account.desktop_gateway_credential_kind = None;
+    account.desktop_gateway_config_id = None;
+    account.desktop_gateway_profile_dir = None;
+    account.desktop_gateway_models = None;
+    account.desktop_gateway_connection_mode = None;
+    account.desktop_gateway_upstream_models = None;
+    account.desktop_gateway_model_mappings = None;
     account.desktop_profile_dir = None;
     account.desktop_profile_imported_at = None;
     account.claude_credentials_raw = Some(json!({
@@ -1693,14 +2150,299 @@ pub fn import_api_key(
     save_account_and_index(account)
 }
 
+pub fn import_desktop_gateway(
+    api_key: &str,
+    account_name: Option<&str>,
+    provider_config: ClaudeApiKeyProviderConfig,
+    auth_scheme: Option<&str>,
+    desktop_gateway_models: Option<Vec<String>>,
+    desktop_gateway_connection_mode: Option<&str>,
+    desktop_gateway_upstream_models: Option<Vec<String>>,
+    desktop_gateway_model_mappings: Option<Vec<ClaudeDesktopGatewayModelMapping>>,
+) -> Result<ClaudeAccount, String> {
+    save_desktop_gateway(
+        None,
+        api_key,
+        account_name,
+        provider_config,
+        auth_scheme,
+        desktop_gateway_models,
+        desktop_gateway_connection_mode,
+        desktop_gateway_upstream_models,
+        desktop_gateway_model_mappings,
+    )
+}
+
+pub fn update_desktop_gateway(
+    account_id: &str,
+    api_key: &str,
+    account_name: Option<&str>,
+    provider_config: ClaudeApiKeyProviderConfig,
+    auth_scheme: Option<&str>,
+    desktop_gateway_models: Option<Vec<String>>,
+    desktop_gateway_connection_mode: Option<&str>,
+    desktop_gateway_upstream_models: Option<Vec<String>>,
+    desktop_gateway_model_mappings: Option<Vec<ClaudeDesktopGatewayModelMapping>>,
+) -> Result<ClaudeAccount, String> {
+    save_desktop_gateway(
+        Some(account_id),
+        api_key,
+        account_name,
+        provider_config,
+        auth_scheme,
+        desktop_gateway_models,
+        desktop_gateway_connection_mode,
+        desktop_gateway_upstream_models,
+        desktop_gateway_model_mappings,
+    )
+}
+
+fn save_desktop_gateway(
+    account_id_override: Option<&str>,
+    api_key: &str,
+    account_name: Option<&str>,
+    provider_config: ClaudeApiKeyProviderConfig,
+    auth_scheme: Option<&str>,
+    desktop_gateway_models: Option<Vec<String>>,
+    desktop_gateway_connection_mode: Option<&str>,
+    desktop_gateway_upstream_models: Option<Vec<String>>,
+    desktop_gateway_model_mappings: Option<Vec<ClaudeDesktopGatewayModelMapping>>,
+) -> Result<ClaudeAccount, String> {
+    let api_base_url = normalize_api_provider_base_url(provider_config.api_base_url.as_deref())?
+        .ok_or_else(|| "请输入 Gateway Base URL".to_string())?;
+    let api_key = normalize_claude_api_key(api_key, false)?;
+    let auth_scheme = normalize_desktop_gateway_auth_scheme(auth_scheme);
+    let credential_kind = "static".to_string();
+    let api_provider_name = normalize_non_empty(provider_config.api_provider_name.as_deref())
+        .or_else(|| {
+            Url::parse(&api_base_url).ok().and_then(|url| {
+                url.host_str()
+                    .map(|host| host.trim_start_matches("www.").to_string())
+            })
+        })
+        .or_else(|| Some("Gateway".to_string()));
+    let api_provider_id = normalize_non_empty(provider_config.api_provider_id.as_deref());
+    let api_provider_source_tag =
+        normalize_non_empty(provider_config.api_provider_source_tag.as_deref());
+    let api_provider_website = normalize_non_empty(provider_config.api_provider_website.as_deref());
+    let api_provider_api_key_url =
+        normalize_non_empty(provider_config.api_provider_api_key_url.as_deref());
+    let api_key_field = normalize_api_key_field(
+        provider_config.api_key_field.as_deref(),
+        Some(api_base_url.as_str()),
+    );
+    let api_extra_env = normalize_api_extra_env(provider_config.api_extra_env);
+    let connection_mode = crate::modules::claude_desktop_gateway::normalize_connection_mode(
+        desktop_gateway_connection_mode,
+    );
+    let desktop_gateway_upstream_models = normalize_model_catalog(desktop_gateway_upstream_models);
+    let mut desktop_gateway_model_mappings =
+        crate::modules::claude_desktop_gateway::normalize_model_mappings(
+            desktop_gateway_model_mappings,
+        );
+    let mut desktop_gateway_models = normalize_model_catalog(desktop_gateway_models);
+    if connection_mode == "local_mapping" {
+        if desktop_gateway_model_mappings.is_none() {
+            if let (Some(desktop_models), Some(upstream_models)) = (
+                desktop_gateway_models.as_ref(),
+                desktop_gateway_upstream_models.as_ref(),
+            ) {
+                desktop_gateway_model_mappings = Some(
+                    crate::modules::claude_desktop_gateway::build_default_model_mappings(
+                        desktop_models,
+                        upstream_models,
+                    ),
+                );
+            }
+        }
+        let mappings = desktop_gateway_model_mappings
+            .as_ref()
+            .filter(|items| !items.is_empty())
+            .ok_or_else(|| "请配置模型映射".to_string())?;
+        if mappings.iter().any(|mapping| {
+            !crate::modules::claude_desktop_gateway::is_claude_desktop_model(&mapping.desktop_model)
+        }) {
+            return Err("映射左侧必须是 Claude 可识别的 Claude 模型名".to_string());
+        }
+        desktop_gateway_models = normalize_model_catalog(Some(
+            mappings
+                .iter()
+                .map(|mapping| mapping.desktop_model.clone())
+                .collect(),
+        ));
+    } else {
+        let models = desktop_gateway_models
+            .as_ref()
+            .filter(|items| !items.is_empty())
+            .ok_or_else(|| "请填写模型目录".to_string())?;
+        if models
+            .iter()
+            .any(|model| !crate::modules::claude_desktop_gateway::is_claude_desktop_model(model))
+        {
+            return Err("直连模式的模型目录必须使用 Claude 可识别的 Claude 模型名".to_string());
+        }
+        if let Some(mappings) = desktop_gateway_model_mappings.as_ref() {
+            if mappings.iter().any(|mapping| {
+                !crate::modules::claude_desktop_gateway::is_claude_desktop_model(
+                    &mapping.desktop_model,
+                )
+            }) {
+                return Err("映射左侧必须是 Claude 可识别的 Claude 模型名".to_string());
+            }
+        }
+    }
+    if desktop_gateway_models
+        .as_ref()
+        .map_or(true, |items| items.is_empty())
+    {
+        return Err("请填写模型目录".to_string());
+    }
+    let id = account_id_override
+        .and_then(|value| normalize_non_empty(Some(value)))
+        .unwrap_or_else(|| build_desktop_gateway_account_id(&api_key, &api_base_url));
+    let display_name =
+        build_api_key_display_name(&api_key, account_name, api_provider_name.as_deref());
+    let existing_account = load_account_file(&id);
+    if account_id_override.is_some()
+        && existing_account
+            .as_ref()
+            .map(|account| account.auth_mode != ClaudeAuthMode::DesktopGateway)
+            .unwrap_or(true)
+    {
+        return Err("Claude Gateway 账号不存在".to_string());
+    }
+    let config_id = existing_account
+        .as_ref()
+        .and_then(|account| account.desktop_gateway_config_id.clone())
+        .filter(|value| UUID_RE.is_match(value))
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let now = now_ts_ms();
+    let provider_snapshot = json!({
+        "id": api_provider_id.clone(),
+        "name": api_provider_name.clone(),
+        "baseUrl": api_base_url.clone(),
+        "sourceTag": api_provider_source_tag.clone(),
+        "website": api_provider_website.clone(),
+        "apiKeyUrl": api_provider_api_key_url.clone(),
+        "apiKeyField": api_key_field.clone(),
+        "extraEnv": api_extra_env.clone(),
+        "authScheme": auth_scheme.clone(),
+        "credentialKind": credential_kind.clone(),
+        "configId": config_id.clone(),
+        "manualModels": desktop_gateway_models.clone(),
+        "connectionMode": connection_mode.clone(),
+        "upstreamModels": desktop_gateway_upstream_models.clone(),
+        "modelMappings": desktop_gateway_model_mappings.clone(),
+    });
+
+    let mut account = existing_account.unwrap_or_else(|| ClaudeAccount {
+        id: id.clone(),
+        email: display_name.clone(),
+        auth_mode: ClaudeAuthMode::DesktopGateway,
+        account_uuid: None,
+        organization_uuid: None,
+        organization_name: None,
+        plan_type: None,
+        avatar_url: None,
+        profile_updated_at: None,
+        quota: None,
+        quota_error: None,
+        usage_updated_at: None,
+        status: None,
+        status_reason: None,
+        api_key: None,
+        api_base_url: None,
+        api_provider_id: None,
+        api_provider_name: None,
+        api_provider_source_tag: None,
+        api_provider_website: None,
+        api_provider_api_key_url: None,
+        api_key_field: None,
+        api_model_catalog: None,
+        api_extra_env: None,
+        desktop_gateway_auth_scheme: None,
+        desktop_gateway_credential_kind: None,
+        desktop_gateway_config_id: None,
+        desktop_gateway_profile_dir: None,
+        desktop_gateway_models: None,
+        desktop_gateway_connection_mode: None,
+        desktop_gateway_upstream_models: None,
+        desktop_gateway_model_mappings: None,
+        desktop_profile_dir: None,
+        desktop_profile_imported_at: None,
+        claude_credentials_raw: None,
+        claude_config_raw: None,
+        claude_usage_raw: None,
+        tags: None,
+        account_note: None,
+        created_at: now,
+        last_used: now,
+    });
+    let key_hash = format!("{:x}", md5::compute(api_key.as_bytes()));
+    account.id = id;
+    account.email = display_name;
+    account.auth_mode = ClaudeAuthMode::DesktopGateway;
+    account.account_uuid = None;
+    account.organization_uuid = None;
+    account.organization_name = api_provider_name.clone();
+    account.plan_type = Some("Gateway".to_string());
+    account.avatar_url = None;
+    account.profile_updated_at = None;
+    account.quota = None;
+    account.quota_error = None;
+    account.usage_updated_at = None;
+    account.status = None;
+    account.status_reason = None;
+    account.api_key = Some(api_key.clone());
+    account.api_base_url = Some(api_base_url.clone());
+    account.api_provider_id = api_provider_id.clone();
+    account.api_provider_name = api_provider_name.clone();
+    account.api_provider_source_tag = api_provider_source_tag.clone();
+    account.api_provider_website = api_provider_website.clone();
+    account.api_provider_api_key_url = api_provider_api_key_url.clone();
+    account.api_key_field = Some(api_key_field.clone());
+    account.api_model_catalog = None;
+    account.api_extra_env = api_extra_env.clone();
+    account.desktop_gateway_auth_scheme = Some(auth_scheme.clone());
+    account.desktop_gateway_credential_kind = Some(credential_kind.clone());
+    account.desktop_gateway_config_id = Some(config_id.clone());
+    account.desktop_gateway_profile_dir = None;
+    account.desktop_gateway_models = desktop_gateway_models.clone();
+    account.desktop_gateway_connection_mode = Some(connection_mode.clone());
+    account.desktop_gateway_upstream_models = desktop_gateway_upstream_models.clone();
+    account.desktop_gateway_model_mappings = desktop_gateway_model_mappings.clone();
+    account.desktop_profile_dir = None;
+    account.desktop_profile_imported_at = None;
+    account.claude_credentials_raw = Some(json!({
+        "authMode": "desktop_gateway",
+        "gatewayApiKey": api_key,
+        "apiKeyField": api_key_field,
+        "gatewayAuthScheme": auth_scheme,
+        "gatewayCredentialKind": credential_kind,
+        "gatewayModels": desktop_gateway_models,
+        "gatewayConnectionMode": connection_mode,
+        "gatewayUpstreamModels": desktop_gateway_upstream_models,
+        "gatewayModelMappings": desktop_gateway_model_mappings,
+        "apiProvider": provider_snapshot.clone(),
+    }));
+    account.claude_config_raw = Some(json!({
+        "desktopGateway": {
+            "label": account.email.clone(),
+            "keyHash": key_hash,
+            "provider": provider_snapshot,
+        },
+        "hasCompletedOnboarding": true,
+    }));
+    account.claude_usage_raw = None;
+    account.last_used = now;
+    save_account_and_index(account)
+}
+
 fn desktop_account_display_name(account_name: Option<&str>) -> String {
     if let Some(name) = normalize_non_empty(account_name) {
         return name;
     }
-    format!(
-        "Claude Desktop {}",
-        chrono::Utc::now().format("%Y-%m-%d %H:%M")
-    )
+    format!("Claude {}", chrono::Utc::now().format("%Y-%m-%d %H:%M"))
 }
 
 fn build_desktop_account_id(label: &str) -> String {
@@ -1753,7 +2495,7 @@ fn cookies_db_has_required_desktop_session(cookies_path: &Path) -> Result<bool, 
     let conn = Connection::open_with_flags(cookies_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|e| {
             format!(
-                "读取 Claude Desktop Cookies 失败: path={}, error={}",
+                "读取 Claude Cookies 失败: path={}, error={}",
                 cookies_path.display(),
                 e
             )
@@ -1767,16 +2509,13 @@ fn cookies_db_has_required_desktop_session(cookies_path: &Path) -> Result<bool, 
             [],
             |row| row.get(0),
         )
-        .map_err(|e| format!("查询 Claude Desktop Cookies 失败: {}", e))?;
+        .map_err(|e| format!("查询 Claude Cookies 失败: {}", e))?;
     Ok(count >= 2)
 }
 
 fn ensure_desktop_profile_logged_in(profile_dir: &Path) -> Result<(), String> {
     if !profile_dir.exists() {
-        return Err(format!(
-            "Claude Desktop profile 不存在: {}",
-            profile_dir.display()
-        ));
+        return Err(format!("Claude profile 不存在: {}", profile_dir.display()));
     }
     let mut last_error = None;
     for cookies_path in desktop_cookie_path_candidates(profile_dir) {
@@ -1792,10 +2531,7 @@ fn ensure_desktop_profile_logged_in(profile_dir: &Path) -> Result<(), String> {
     if let Some(error) = last_error {
         return Err(error);
     }
-    Err(
-        "未检测到 Claude Desktop 登录态，请在授权窗口或官方 Claude Desktop 完成登录后再导入。"
-            .to_string(),
-    )
+    Err("未检测到 Claude 登录态，请在授权窗口或官方 Claude 完成登录后再导入。".to_string())
 }
 
 fn chromium_cookie_expires_utc_to_unix_ms(expires_utc: i64) -> Option<i64> {
@@ -1859,7 +2595,7 @@ fn desktop_profile_metadata_from_cookies_db(
     let conn = Connection::open_with_flags(&cookies_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|e| {
             format!(
-                "读取 Claude Desktop Cookies 失败: path={}, error={}",
+                "读取 Claude Cookies 失败: path={}, error={}",
                 cookies_path.display(),
                 e
             )
@@ -1869,7 +2605,7 @@ fn desktop_profile_metadata_from_cookies_db(
             "select name, value, coalesce(length(encrypted_value), 0), expires_utc from cookies \
              where (host_key like '%claude.ai' or host_key like '%claude.com')",
         )
-        .map_err(|e| format!("查询 Claude Desktop Cookies 失败: {}", e))?;
+        .map_err(|e| format!("查询 Claude Cookies 失败: {}", e))?;
     let rows = stmt
         .query_map([], |row| {
             Ok((
@@ -1879,7 +2615,7 @@ fn desktop_profile_metadata_from_cookies_db(
                 row.get::<_, i64>(3)?,
             ))
         })
-        .map_err(|e| format!("读取 Claude Desktop Cookies 失败: {}", e))?;
+        .map_err(|e| format!("读取 Claude Cookies 失败: {}", e))?;
 
     let mut cookie_names = BTreeSet::new();
     let mut has_session_key = false;
@@ -1888,7 +2624,7 @@ fn desktop_profile_metadata_from_cookies_db(
     let mut session_expires_at = None;
     for row in rows {
         let (name, value, encrypted_len, expires_utc) =
-            row.map_err(|e| format!("读取 Claude Desktop Cookie 行失败: {}", e))?;
+            row.map_err(|e| format!("读取 Claude Cookie 行失败: {}", e))?;
         let has_value = !value.is_empty() || encrypted_len > 0;
         if !has_value {
             continue;
@@ -2176,7 +2912,7 @@ fn apply_desktop_local_profile(account: &mut ClaudeAccount, profile_dir: &Path) 
         let should_update = account
             .organization_name
             .as_deref()
-            .map(|value| value.trim().is_empty() || value.eq_ignore_ascii_case("Claude Desktop"))
+            .map(|value| value.trim().is_empty() || value.eq_ignore_ascii_case("Claude"))
             .unwrap_or(true);
         if should_update {
             account.organization_name = Some(organization_name.clone());
@@ -2239,14 +2975,14 @@ fn read_desktop_auth_cookie_export(
     let path = desktop_auth_export_path(profile_dir);
     let content = fs::read_to_string(&path).map_err(|e| {
         format!(
-            "读取 Claude Desktop 授权 cookie 导出失败: path={}, error={}",
+            "读取 Claude 授权 cookie 导出失败: path={}, error={}",
             path.display(),
             e
         )
     })?;
     serde_json::from_str(&content).map_err(|e| {
         format!(
-            "解析 Claude Desktop 授权 cookie 导出失败: path={}, error={}",
+            "解析 Claude 授权 cookie 导出失败: path={}, error={}",
             path.display(),
             e
         )
@@ -2276,7 +3012,7 @@ fn read_claude_safe_storage_password() -> Result<String, String> {
             }
         }
     }
-    Err("未找到 Claude Safe Storage Keychain 密钥，无法解密 Claude Desktop Cookies。".to_string())
+    Err("未找到 Claude Safe Storage Keychain 密钥，无法解密 Claude Cookies。".to_string())
 }
 
 #[cfg(target_os = "macos")]
@@ -2287,7 +3023,7 @@ fn decrypt_chromium_v10_cookie(
 ) -> Result<String, String> {
     const V10_PREFIX: &[u8] = b"v10";
     if !encrypted_value.starts_with(V10_PREFIX) {
-        return Err("Claude Desktop Cookie 使用了暂不支持的加密格式。".to_string());
+        return Err("Claude Cookie 使用了暂不支持的加密格式。".to_string());
     }
     let mut key = [0u8; 16];
     pbkdf2_hmac::<Sha1>(password.as_bytes(), b"saltysalt", 1003, &mut key);
@@ -2297,7 +3033,7 @@ fn decrypt_chromium_v10_cookie(
         .map_err(|e| format!("初始化 Claude Cookie 解密器失败: {}", e))?;
     let mut plaintext = cipher
         .decrypt_padded_mut::<Pkcs7>(&mut buffer)
-        .map_err(|e| format!("解密 Claude Desktop Cookie 失败: {}", e))?
+        .map_err(|e| format!("解密 Claude Cookie 失败: {}", e))?
         .to_vec();
 
     // Chromium DB schema >= 24 prefixes encrypted cookie plaintext with SHA256(host_key).
@@ -2307,9 +3043,9 @@ fn decrypt_chromium_v10_cookie(
     }
 
     if plaintext.iter().any(|byte| !(0x20..=0x7e).contains(byte)) {
-        return Err("解密后的 Claude Desktop Cookie 含有非法字符。".to_string());
+        return Err("解密后的 Claude Cookie 含有非法字符。".to_string());
     }
-    String::from_utf8(plaintext).map_err(|e| format!("解析 Claude Desktop Cookie 失败: {}", e))
+    String::from_utf8(plaintext).map_err(|e| format!("解析 Claude Cookie 失败: {}", e))
 }
 
 #[cfg(target_os = "macos")]
@@ -2318,16 +3054,13 @@ fn read_decrypted_desktop_cookie_export(
 ) -> Result<ClaudeDesktopAuthCookieExport, String> {
     let cookies_path = desktop_cookies_path(profile_dir);
     if !cookies_path.exists() {
-        return Err(format!(
-            "Claude Desktop Cookies 不存在: {}",
-            cookies_path.display()
-        ));
+        return Err(format!("Claude Cookies 不存在: {}", cookies_path.display()));
     }
     let password = read_claude_safe_storage_password()?;
     let conn = Connection::open_with_flags(&cookies_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|e| {
             format!(
-                "读取 Claude Desktop Cookies 失败: path={}, error={}",
+                "读取 Claude Cookies 失败: path={}, error={}",
                 cookies_path.display(),
                 e
             )
@@ -2339,7 +3072,7 @@ fn read_decrypted_desktop_cookie_export(
              where (host_key like '%claude.ai' or host_key like '%claude.com') \
              and (length(value) > 0 or length(encrypted_value) > 0)",
         )
-        .map_err(|e| format!("查询 Claude Desktop Cookies 失败: {}", e))?;
+        .map_err(|e| format!("查询 Claude Cookies 失败: {}", e))?;
     let rows = stmt
         .query_map([], |row| {
             Ok((
@@ -2353,12 +3086,12 @@ fn read_decrypted_desktop_cookie_export(
                 row.get::<_, i64>(7)?,
             ))
         })
-        .map_err(|e| format!("读取 Claude Desktop Cookies 失败: {}", e))?;
+        .map_err(|e| format!("读取 Claude Cookies 失败: {}", e))?;
 
     let mut cookies = Vec::new();
     for row in rows {
         let (domain, path, name, value, encrypted_value, expires_utc, is_secure, is_httponly) =
-            row.map_err(|e| format!("读取 Claude Desktop Cookie 行失败: {}", e))?;
+            row.map_err(|e| format!("读取 Claude Cookie 行失败: {}", e))?;
         if !is_claude_cookie_domain(&domain) {
             continue;
         }
@@ -2462,7 +3195,7 @@ fn ensure_desktop_auth_export_logged_in(
             && is_claude_cookie_domain(&cookie.domain)
     });
     if !has_session_key || !has_last_active_org {
-        return Err("未检测到 Claude Desktop 登录态，请在授权窗口完成登录后再导入。".to_string());
+        return Err("未检测到 Claude 登录态，请在授权窗口完成登录后再导入。".to_string());
     }
     Ok(())
 }
@@ -2472,8 +3205,7 @@ fn wait_for_desktop_auth_export_logged_in(
 ) -> Result<ClaudeDesktopAuthCookieExport, String> {
     let started_at = Instant::now();
     let timeout = Duration::from_secs(CLAUDE_DESKTOP_AUTH_EXPORT_WAIT_SECONDS);
-    let mut last_error =
-        "未检测到 Claude Desktop 登录态，请在授权窗口完成登录后再导入。".to_string();
+    let mut last_error = "未检测到 Claude 登录态，请在授权窗口完成登录后再导入。".to_string();
 
     while started_at.elapsed() <= timeout {
         match read_desktop_auth_cookie_export(profile_dir)
@@ -2495,7 +3227,7 @@ fn wait_for_desktop_web_profile_export(
     timeout: Duration,
 ) -> Result<ClaudeDesktopAuthCookieExport, String> {
     let started_at = Instant::now();
-    let mut last_error = "未读取到 Claude Desktop 账号资料".to_string();
+    let mut last_error = "未读取到 Claude 账号资料".to_string();
 
     while started_at.elapsed() <= timeout {
         match read_desktop_auth_cookie_export(profile_dir)
@@ -2503,7 +3235,7 @@ fn wait_for_desktop_web_profile_export(
         {
             Ok(export) if export.web_profile.is_some() => return Ok(export),
             Ok(_) => {
-                last_error = "Claude Desktop 登录态已读取，但资料接口未返回数据".to_string();
+                last_error = "Claude 登录态已读取，但资料接口未返回数据".to_string();
             }
             Err(error) => {
                 last_error = error;
@@ -2523,12 +3255,81 @@ fn desktop_web_profile_has_usage_error(profile: &Value) -> bool {
         .is_some()
 }
 
+fn desktop_error_is_cloudflare_challenge(error: &str) -> bool {
+    let normalized = error.to_ascii_lowercase();
+    normalized.contains("cloudflare")
+        || normalized.contains("just a moment")
+        || normalized.contains("cf-ray")
+        || normalized.contains("challenge-platform")
+        || normalized.contains("verify you are human")
+        || normalized.contains("checking your browser")
+}
+
+fn desktop_web_profile_error_strings(profile: &Value) -> Vec<String> {
+    profile
+        .get("errors")
+        .and_then(|value| value.as_object())
+        .map(|errors| {
+            errors
+                .values()
+                .filter_map(|value| normalize_non_empty(value.as_str()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn desktop_web_profile_has_cloudflare_challenge(profile: &Value) -> bool {
+    desktop_web_profile_error_strings(profile)
+        .iter()
+        .any(|error| desktop_error_is_cloudflare_challenge(error))
+}
+
+fn desktop_web_profile_needs_hidden_probe(profile: &Value) -> bool {
+    let errors = desktop_web_profile_error_strings(profile);
+    !errors.is_empty()
+        && !errors
+            .iter()
+            .any(|error| desktop_error_is_cloudflare_challenge(error))
+}
+
+fn should_attempt_desktop_hidden_probe(account_id: &str) -> bool {
+    let now = Instant::now();
+    let Ok(mut attempts) = CLAUDE_DESKTOP_HIDDEN_PROBE_ATTEMPTS.lock() else {
+        return true;
+    };
+    if let Some(previous) = attempts.get(account_id) {
+        if now.duration_since(*previous)
+            < Duration::from_secs(CLAUDE_DESKTOP_HIDDEN_PROBE_COOLDOWN_SECONDS)
+        {
+            return false;
+        }
+    }
+    attempts.insert(account_id.to_string(), now);
+    true
+}
+
+async fn probe_desktop_web_profile_hidden_with_cooldown(
+    account_id: &str,
+    profile_dir: &Path,
+) -> Result<Value, String> {
+    if !should_attempt_desktop_hidden_probe(account_id) {
+        return Err(format!(
+            "隐藏 Electron Cookie 刷新过于频繁，{} 秒内不会重复尝试",
+            CLAUDE_DESKTOP_HIDDEN_PROBE_COOLDOWN_SECONDS
+        ));
+    }
+    let profile_dir = profile_dir.to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || probe_desktop_web_profile(&profile_dir))
+        .await
+        .map_err(|error| format!("隐藏 Electron Cookie 刷新任务失败: {}", error))?
+}
+
 fn write_desktop_cookie_probe_file(
     path: &Path,
     export: &ClaudeDesktopAuthCookieExport,
 ) -> Result<(), String> {
     let content = serde_json::to_string_pretty(export)
-        .map_err(|e| format!("序列化 Claude Desktop Cookie 探测文件失败: {}", e))?;
+        .map_err(|e| format!("序列化 Claude Cookie 探测文件失败: {}", e))?;
     atomic_write::write_string_atomic(path, &content)?;
     #[cfg(unix)]
     {
@@ -2548,7 +3349,7 @@ fn probe_desktop_web_profile_with_decrypted_cookies(profile_dir: &Path) -> Resul
     let export_file = user_data_dir.join(CLAUDE_DESKTOP_AUTH_EXPORT_FILE);
     let cookie_file = probe_root.join(CLAUDE_DESKTOP_COOKIE_EXPORT_FILE);
     fs::create_dir_all(&user_data_dir)
-        .map_err(|e| format!("创建 Claude Desktop Cookie 探测目录失败: {}", e))?;
+        .map_err(|e| format!("创建 Claude Cookie 探测目录失败: {}", e))?;
     let result = (|| {
         write_desktop_cookie_probe_file(&cookie_file, &cookie_export)?;
         let helper_pid = launch_platform_desktop_auth_helper_with_args(
@@ -2562,7 +3363,7 @@ fn probe_desktop_web_profile_with_decrypted_cookies(profile_dir: &Path) -> Resul
             .and_then(|export| {
                 export
                     .web_profile
-                    .ok_or_else(|| "Claude Desktop 资料接口未返回数据".to_string())
+                    .ok_or_else(|| "Claude 资料接口未返回数据".to_string())
             });
         terminate_desktop_auth_helper(Some(helper_pid));
         result
@@ -2573,7 +3374,7 @@ fn probe_desktop_web_profile_with_decrypted_cookies(profile_dir: &Path) -> Resul
 
 #[cfg(not(target_os = "macos"))]
 fn probe_desktop_web_profile_with_decrypted_cookies(_profile_dir: &Path) -> Result<Value, String> {
-    Err("当前平台不支持解密 Claude Desktop Cookies。".to_string())
+    Err("当前平台不支持解密 Claude Cookies。".to_string())
 }
 
 fn probe_desktop_web_profile(profile_dir: &Path) -> Result<Value, String> {
@@ -2588,7 +3389,7 @@ fn probe_desktop_web_profile(profile_dir: &Path) -> Result<Value, String> {
         .and_then(|export| {
             export
                 .web_profile
-                .ok_or_else(|| "Claude Desktop 资料接口未返回数据".to_string())
+                .ok_or_else(|| "Claude 资料接口未返回数据".to_string())
         });
     terminate_desktop_auth_helper(Some(helper_pid));
     match result {
@@ -2602,7 +3403,7 @@ fn probe_desktop_web_profile(profile_dir: &Path) -> Result<Value, String> {
             Ok(fallback) => Ok(fallback),
             Err(error) => {
                 logger::log_warn(&format!(
-                    "[Claude Desktop] Cookie 页面上下文刷新失败，保留原始资料结果: {}",
+                    "[Claude] Cookie 页面上下文刷新失败，保留原始资料结果: {}",
                     error
                 ));
                 Ok(profile)
@@ -2618,6 +3419,271 @@ fn probe_desktop_web_profile(profile_dir: &Path) -> Result<Value, String> {
     }
 }
 
+fn read_desktop_cookie_export_for_silent_refresh(
+    profile_dir: &Path,
+) -> Result<ClaudeDesktopAuthCookieExport, String> {
+    let mut errors = Vec::new();
+
+    #[cfg(target_os = "macos")]
+    match read_decrypted_desktop_cookie_export(profile_dir) {
+        Ok(export) => return Ok(export),
+        Err(error) => errors.push(format!("解密本地 Cookies 失败: {}", error)),
+    }
+
+    match read_desktop_auth_cookie_export(profile_dir)
+        .and_then(|export| ensure_desktop_auth_export_logged_in(&export).map(|_| export))
+    {
+        Ok(export) => Ok(export),
+        Err(error) => {
+            errors.push(format!("读取已导出 Cookies 失败: {}", error));
+            Err(format!(
+                "无法静默读取 Claude Cookies: {}",
+                errors.join("；")
+            ))
+        }
+    }
+}
+
+fn desktop_cookie_value(cookies: &[ClaudeDesktopAuthCookie], name: &str) -> Option<String> {
+    cookies
+        .iter()
+        .find(|cookie| {
+            cookie.name == name
+                && !cookie.value.is_empty()
+                && is_claude_cookie_domain(&cookie.domain)
+        })
+        .map(|cookie| cookie.value.clone())
+}
+
+fn desktop_cookie_header(cookies: &[ClaudeDesktopAuthCookie]) -> Result<String, String> {
+    let value = cookies
+        .iter()
+        .filter(|cookie| {
+            !cookie.name.is_empty()
+                && !cookie.value.is_empty()
+                && is_claude_cookie_domain(&cookie.domain)
+        })
+        .map(|cookie| format!("{}={}", cookie.name, cookie.value))
+        .collect::<Vec<_>>()
+        .join("; ");
+    if value.is_empty() {
+        Err("Claude Cookies 为空".to_string())
+    } else {
+        Ok(value)
+    }
+}
+
+async fn fetch_claude_web_json_with_cookies(
+    client: &reqwest::Client,
+    url: &str,
+    cookies: &[ClaudeDesktopAuthCookie],
+    extra_headers: HeaderMap,
+) -> Result<Value, String> {
+    let cookie_header = desktop_cookie_header(cookies)?;
+    let mut headers = HeaderMap::new();
+    headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
+    headers.insert(
+        USER_AGENT,
+        HeaderValue::from_static(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36",
+        ),
+    );
+    headers.insert("origin", HeaderValue::from_static("https://claude.ai"));
+    headers.insert("referer", HeaderValue::from_static("https://claude.ai/"));
+    headers.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
+    headers.insert("sec-fetch-mode", HeaderValue::from_static("cors"));
+    headers.insert("sec-fetch-dest", HeaderValue::from_static("empty"));
+    headers.insert(
+        "cookie",
+        HeaderValue::from_str(&cookie_header)
+            .map_err(|e| format!("构造 Claude Cookie 请求头失败: {}", e))?,
+    );
+    for (name, value) in extra_headers.iter() {
+        headers.insert(name, value.clone());
+    }
+
+    let response = client
+        .get(url)
+        .headers(headers)
+        .send()
+        .await
+        .map_err(|e| format!("请求失败: {}", e))?;
+    let status = response.status();
+    let body = response
+        .text()
+        .await
+        .map_err(|e| format!("读取响应失败: {}", e))?;
+    if !status.is_success() {
+        let preview: String = body.chars().take(500).collect();
+        return Err(format!("HTTP {} {}", status, preview));
+    }
+    if body.trim().is_empty() {
+        return Ok(Value::Null);
+    }
+    serde_json::from_str(&body).map_err(|e| format!("解析 JSON 失败: {}", e))
+}
+
+async fn fetch_desktop_web_profile_endpoint(
+    client: &reqwest::Client,
+    cookies: &[ClaudeDesktopAuthCookie],
+    endpoints: &mut serde_json::Map<String, Value>,
+    errors: &mut serde_json::Map<String, Value>,
+    key: &str,
+    url: &str,
+    extra_headers: HeaderMap,
+) {
+    match fetch_claude_web_json_with_cookies(client, url, cookies, extra_headers).await {
+        Ok(value) => {
+            endpoints.insert(key.to_string(), value);
+        }
+        Err(error) => {
+            errors.insert(key.to_string(), Value::String(error));
+        }
+    }
+}
+
+async fn fetch_desktop_web_profile_with_cookies(
+    cookies: &[ClaudeDesktopAuthCookie],
+) -> Result<Value, String> {
+    ensure_desktop_auth_export_logged_in(&ClaudeDesktopAuthCookieExport {
+        cookies: cookies.to_vec(),
+        web_profile: None,
+    })?;
+    let last_active_org = desktop_cookie_value(cookies, "lastActiveOrg").unwrap_or_default();
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .build()
+        .map_err(|e| format!("创建 Claude Web HTTP 客户端失败: {}", e))?;
+
+    let mut endpoints = serde_json::Map::new();
+    let mut errors = serde_json::Map::new();
+    let mut org_headers = HeaderMap::new();
+    if !last_active_org.is_empty() {
+        org_headers.insert(
+            "x-organization-uuid",
+            HeaderValue::from_str(&last_active_org)
+                .map_err(|e| format!("构造组织请求头失败: {}", e))?,
+        );
+    }
+
+    fetch_desktop_web_profile_endpoint(
+        &client,
+        cookies,
+        &mut endpoints,
+        &mut errors,
+        "accountProfile",
+        "https://claude.ai/api/account_profile",
+        org_headers.clone(),
+    )
+    .await;
+    fetch_desktop_web_profile_endpoint(
+        &client,
+        cookies,
+        &mut endpoints,
+        &mut errors,
+        "account",
+        "https://claude.ai/api/account",
+        org_headers.clone(),
+    )
+    .await;
+
+    if last_active_org.is_empty() {
+        errors.insert(
+            "bootstrapAppStart".to_string(),
+            Value::String("missing lastActiveOrg".to_string()),
+        );
+        errors.insert(
+            "organizationUsage".to_string(),
+            Value::String("missing lastActiveOrg".to_string()),
+        );
+        errors.insert(
+            "subscriptionDetails".to_string(),
+            Value::String("missing lastActiveOrg".to_string()),
+        );
+        errors.insert(
+            "overageSpendLimit".to_string(),
+            Value::String("missing lastActiveOrg".to_string()),
+        );
+    } else {
+        let encoded_org: String =
+            form_urlencoded::byte_serialize(last_active_org.as_bytes()).collect();
+        let bootstrap_url = format!(
+            "https://claude.ai/api/bootstrap/{}/app_start?statsig_hashing_algorithm=djb2&growthbook_format=sdk&include_system_prompts=false",
+            encoded_org
+        );
+        fetch_desktop_web_profile_endpoint(
+            &client,
+            cookies,
+            &mut endpoints,
+            &mut errors,
+            "bootstrapAppStart",
+            &bootstrap_url,
+            org_headers.clone(),
+        )
+        .await;
+
+        let org_base = format!("https://claude.ai/api/organizations/{}", encoded_org);
+        let mut usage_headers = org_headers.clone();
+        usage_headers.insert(
+            "referer",
+            HeaderValue::from_static("https://claude.ai/settings/usage"),
+        );
+        fetch_desktop_web_profile_endpoint(
+            &client,
+            cookies,
+            &mut endpoints,
+            &mut errors,
+            "organizationUsage",
+            &format!("{}/usage", org_base),
+            usage_headers.clone(),
+        )
+        .await;
+        fetch_desktop_web_profile_endpoint(
+            &client,
+            cookies,
+            &mut endpoints,
+            &mut errors,
+            "subscriptionDetails",
+            &format!("{}/subscription_details", org_base),
+            usage_headers.clone(),
+        )
+        .await;
+        fetch_desktop_web_profile_endpoint(
+            &client,
+            cookies,
+            &mut endpoints,
+            &mut errors,
+            "overageSpendLimit",
+            &format!("{}/overage_spend_limit", org_base),
+            usage_headers,
+        )
+        .await;
+    }
+
+    let mut result = serde_json::Map::new();
+    result.insert("version".to_string(), Value::Number(1.into()));
+    result.insert(
+        "fetchContext".to_string(),
+        Value::String("cookie_direct".to_string()),
+    );
+    result.insert(
+        "fetchedAt".to_string(),
+        Value::String(chrono::Utc::now().to_rfc3339()),
+    );
+    result.insert("endpoints".to_string(), Value::Object(endpoints));
+    if !errors.is_empty() {
+        result.insert("errors".to_string(), Value::Object(errors));
+    }
+    Ok(Value::Object(result))
+}
+
+async fn fetch_desktop_web_profile_silent(profile_dir: &Path) -> Result<Value, String> {
+    ensure_desktop_profile_logged_in(profile_dir)?;
+    let export = read_desktop_cookie_export_for_silent_refresh(profile_dir)?;
+    fetch_desktop_web_profile_with_cookies(&export.cookies).await
+}
+
 fn rewrite_desktop_cookies_with_exported_plaintext(
     profile_dir: &Path,
     export: &ClaudeDesktopAuthCookieExport,
@@ -2625,10 +3691,7 @@ fn rewrite_desktop_cookies_with_exported_plaintext(
     ensure_desktop_auth_export_logged_in(&export)?;
     let cookies_path = desktop_cookies_path(profile_dir);
     if !cookies_path.exists() {
-        return Err(format!(
-            "Claude Desktop Cookies 不存在: {}",
-            cookies_path.display()
-        ));
+        return Err(format!("Claude Cookies 不存在: {}", cookies_path.display()));
     }
 
     let conn = Connection::open_with_flags(
@@ -2637,7 +3700,7 @@ fn rewrite_desktop_cookies_with_exported_plaintext(
     )
     .map_err(|e| {
         format!(
-            "打开 Claude Desktop Cookies 失败: path={}, error={}",
+            "打开 Claude Cookies 失败: path={}, error={}",
             cookies_path.display(),
             e
         )
@@ -2682,7 +3745,7 @@ fn rewrite_desktop_cookies_with_exported_plaintext(
                     cookie_path
                 ],
             )
-            .map_err(|e| format!("写入 Claude Desktop plaintext cookie 失败: {}", e))?;
+            .map_err(|e| format!("写入 Claude plaintext cookie 失败: {}", e))?;
         if updated_count == 0 {
             conn.execute(
                 "insert into cookies (
@@ -2727,7 +3790,7 @@ fn rewrite_desktop_cookies_with_exported_plaintext(
                     source_type
                 ],
             )
-            .map_err(|e| format!("写入 Claude Desktop plaintext cookie 失败: {}", e))?;
+            .map_err(|e| format!("写入 Claude plaintext cookie 失败: {}", e))?;
         }
         if CLAUDE_DESKTOP_REQUIRED_COOKIE_NAMES
             .iter()
@@ -2744,7 +3807,7 @@ fn rewrite_desktop_cookies_with_exported_plaintext(
         .collect::<Vec<_>>();
     if !missing_required_names.is_empty() {
         return Err(format!(
-            "Claude Desktop Cookies 写入不完整，缺少: {}",
+            "Claude Cookies 写入不完整，缺少: {}",
             missing_required_names.join(", ")
         ));
     }
@@ -2805,7 +3868,7 @@ fn copy_path_overwrite(src: &Path, dst: &Path) -> Result<(), String> {
 }
 
 fn copy_desktop_profile_snapshot(src: &Path, dst: &Path) -> Result<(), String> {
-    fs::create_dir_all(dst).map_err(|e| format!("创建 Claude Desktop 快照目录失败: {}", e))?;
+    fs::create_dir_all(dst).map_err(|e| format!("创建 Claude 快照目录失败: {}", e))?;
     for item in CLAUDE_DESKTOP_PROFILE_ITEMS {
         let source = src.join(item);
         if !source.exists() {
@@ -2833,20 +3896,16 @@ fn merge_desktop_config_token(
     }
     let object = target
         .as_object_mut()
-        .ok_or_else(|| "Claude Desktop config.json 结构非法".to_string())?;
+        .ok_or_else(|| "Claude config.json 结构非法".to_string())?;
     object.insert("oauth:tokenCache".to_string(), token_cache);
     write_config_file(target_config_path, &target)
 }
 
 fn restore_desktop_profile_snapshot(snapshot_dir: &Path, target_dir: &Path) -> Result<(), String> {
     if !snapshot_dir.exists() {
-        return Err(format!(
-            "Claude Desktop 快照目录不存在: {}",
-            snapshot_dir.display()
-        ));
+        return Err(format!("Claude 快照目录不存在: {}", snapshot_dir.display()));
     }
-    fs::create_dir_all(target_dir)
-        .map_err(|e| format!("创建 Claude Desktop profile 目录失败: {}", e))?;
+    fs::create_dir_all(target_dir).map_err(|e| format!("创建 Claude profile 目录失败: {}", e))?;
     for item in CLAUDE_DESKTOP_PROFILE_ITEMS {
         let source = snapshot_dir.join(item);
         if !source.exists() {
@@ -2861,6 +3920,334 @@ fn restore_desktop_profile_snapshot(snapshot_dir: &Path, target_dir: &Path) -> R
     Ok(())
 }
 
+fn build_desktop_gateway_provider_config(account: &ClaudeAccount) -> Result<Value, String> {
+    if account.auth_mode != ClaudeAuthMode::DesktopGateway {
+        return Err("账号不是 Claude Gateway 类型".to_string());
+    }
+    let connection_mode = crate::modules::claude_desktop_gateway::normalize_connection_mode(
+        account.desktop_gateway_connection_mode.as_deref(),
+    );
+    let (base_url, api_key, auth_scheme) = if connection_mode == "local_mapping" {
+        let endpoint = crate::modules::claude_desktop_gateway::ensure_gateway_for_account(account)?;
+        (endpoint.base_url, endpoint.api_key, "bearer".to_string())
+    } else {
+        let api_key = account
+            .api_key
+            .as_deref()
+            .and_then(|value| normalize_non_empty(Some(value)))
+            .ok_or_else(|| "Claude Gateway 账号缺少 API Key".to_string())?;
+        let base_url = account
+            .api_base_url
+            .as_deref()
+            .and_then(|value| normalize_non_empty(Some(value)))
+            .ok_or_else(|| "Claude Gateway 账号缺少 Base URL".to_string())?;
+        let auth_scheme =
+            normalize_desktop_gateway_auth_scheme(account.desktop_gateway_auth_scheme.as_deref());
+        (
+            base_url,
+            api_key.to_string(),
+            if auth_scheme == "auto" {
+                "bearer".to_string()
+            } else {
+                auth_scheme
+            },
+        )
+    };
+    let credential_kind = account
+        .desktop_gateway_credential_kind
+        .as_deref()
+        .and_then(|value| normalize_non_empty(Some(value)))
+        .unwrap_or_else(|| "static".to_string());
+    if credential_kind != "static" {
+        return Err("当前仅支持 static Gateway API Key".to_string());
+    }
+    let mut config = json!({
+        "coworkEgressAllowedHosts": ["*"],
+        "disableDeploymentModeChooser": true,
+        "inferenceProvider": "gateway",
+        "inferenceGatewayBaseUrl": base_url,
+        "inferenceGatewayApiKey": api_key,
+        "inferenceGatewayAuthScheme": auth_scheme,
+    });
+    if let Some(models) = account
+        .desktop_gateway_models
+        .as_ref()
+        .filter(|items| !items.is_empty())
+    {
+        let mapping_meta = crate::modules::claude_desktop_gateway::normalize_model_mappings(
+            account.desktop_gateway_model_mappings.clone(),
+        )
+        .unwrap_or_default()
+        .into_iter()
+        .map(|mapping| (mapping.desktop_model.to_ascii_lowercase(), mapping))
+        .collect::<BTreeMap<_, _>>();
+        config["inferenceModels"] = Value::Array(
+            models
+                .iter()
+                .filter_map(|model| {
+                    let name = normalize_non_empty(Some(model))?;
+                    let mut item = json!({ "name": name.clone() });
+                    if let Some(mapping) = mapping_meta.get(&name.to_ascii_lowercase()) {
+                        if let Some(label_override) = mapping
+                            .label_override
+                            .as_deref()
+                            .and_then(|value| normalize_non_empty(Some(value)))
+                        {
+                            item["labelOverride"] = Value::String(label_override);
+                        }
+                        if mapping.supports_1m.unwrap_or(false) {
+                            item["supports1m"] = Value::Bool(true);
+                        }
+                    }
+                    Some(item)
+                })
+                .collect(),
+        );
+    }
+    Ok(config)
+}
+
+fn is_claude_desktop_gateway_config(value: &Value) -> bool {
+    value
+        .get("inferenceProvider")
+        .and_then(Value::as_str)
+        .is_some_and(|provider| provider.eq_ignore_ascii_case("gateway"))
+        || value
+            .get("deploymentMode")
+            .and_then(Value::as_str)
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("3p"))
+}
+
+fn write_desktop_deployment_mode(config_path: &Path, mode: &str) -> Result<(), String> {
+    if let Some(parent) = config_path.parent() {
+        fs::create_dir_all(parent).map_err(|e| {
+            format!(
+                "创建 Claude Desktop 配置目录失败: path={}, error={}",
+                parent.display(),
+                e
+            )
+        })?;
+    }
+    let mut config = read_config_file(config_path)?.unwrap_or_else(|| json!({}));
+    if !config.is_object() {
+        config = json!({});
+    }
+    let object = config
+        .as_object_mut()
+        .ok_or_else(|| "Claude Desktop 配置结构非法".to_string())?;
+    object.insert(
+        "deploymentMode".to_string(),
+        Value::String(mode.to_string()),
+    );
+    write_config_file(config_path, &config)
+}
+
+fn config_library_gateway_ids(config_library_dir: &Path) -> Result<BTreeSet<String>, String> {
+    let mut ids = BTreeSet::new();
+    if !config_library_dir.exists() {
+        return Ok(ids);
+    }
+    for entry in fs::read_dir(config_library_dir).map_err(|e| {
+        format!(
+            "读取 Claude configLibrary 失败: path={}, error={}",
+            config_library_dir.display(),
+            e
+        )
+    })? {
+        let entry = entry.map_err(|e| format!("读取 Claude configLibrary 项失败: {}", e))?;
+        let path = entry.path();
+        if path.file_name().and_then(|value| value.to_str()) == Some("_meta.json")
+            || path.extension().and_then(|value| value.to_str()) != Some("json")
+        {
+            continue;
+        }
+        if let Some(config) = read_config_file(&path)? {
+            if is_claude_desktop_gateway_config(&config) {
+                if let Some(stem) = path.file_stem().and_then(|value| value.to_str()) {
+                    ids.insert(stem.to_string());
+                }
+            }
+        }
+    }
+    Ok(ids)
+}
+
+fn remove_gateway_configs_from_config_library(config_library_dir: &Path) -> Result<(), String> {
+    if !config_library_dir.exists() {
+        return Ok(());
+    }
+    let mut gateway_ids = config_library_gateway_ids(config_library_dir)?;
+    let meta_path = config_library_dir.join("_meta.json");
+    let mut meta = read_config_file(&meta_path)?.unwrap_or_else(|| json!({}));
+    if let Some(entries) = meta.get("entries").and_then(Value::as_array) {
+        for entry in entries {
+            let is_gateway_entry = entry
+                .get("provider")
+                .and_then(Value::as_str)
+                .is_some_and(|provider| provider.eq_ignore_ascii_case("gateway"));
+            if is_gateway_entry {
+                if let Some(id) = entry.get("id").and_then(Value::as_str) {
+                    gateway_ids.insert(id.to_string());
+                }
+            }
+        }
+    }
+
+    for id in &gateway_ids {
+        remove_path_if_exists(&config_library_dir.join(format!("{}.json", id)))?;
+    }
+
+    if meta.is_object() {
+        let object = meta
+            .as_object_mut()
+            .ok_or_else(|| "Claude configLibrary 元数据结构非法".to_string())?;
+        let mut entries = object
+            .get("entries")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        entries.retain(|entry| {
+            let id_removed = entry
+                .get("id")
+                .and_then(Value::as_str)
+                .map(|id| gateway_ids.contains(id))
+                .unwrap_or(false);
+            let provider_gateway = entry
+                .get("provider")
+                .and_then(Value::as_str)
+                .is_some_and(|provider| provider.eq_ignore_ascii_case("gateway"));
+            !id_removed && !provider_gateway
+        });
+
+        let should_clear_applied = object
+            .get("appliedId")
+            .and_then(Value::as_str)
+            .map(|id| gateway_ids.contains(id))
+            .unwrap_or(false);
+        if should_clear_applied {
+            if let Some(next_id) = entries
+                .iter()
+                .find_map(|entry| entry.get("id").and_then(Value::as_str))
+            {
+                object.insert("appliedId".to_string(), Value::String(next_id.to_string()));
+            } else {
+                object.remove("appliedId");
+            }
+        }
+        object.insert("entries".to_string(), Value::Array(entries));
+        write_config_file(&meta_path, &meta)?;
+    }
+
+    Ok(())
+}
+
+fn remove_desktop_gateway_profile_config(target_dir: &Path) -> Result<(), String> {
+    let desktop_config_path = target_dir.join(CLAUDE_DESKTOP_CONFIG_FILE_NAME);
+    if let Some(config) = read_config_file(&desktop_config_path)? {
+        if is_claude_desktop_gateway_config(&config) {
+            remove_path_if_exists(&desktop_config_path)?;
+        }
+    }
+
+    let config_library_dir = target_dir.join(CLAUDE_DESKTOP_CONFIG_LIBRARY_DIR);
+    remove_gateway_configs_from_config_library(&config_library_dir)?;
+    Ok(())
+}
+
+fn write_desktop_gateway_config_library(
+    account: &ClaudeAccount,
+    config_library_dir: &Path,
+) -> Result<String, String> {
+    let config_id = account
+        .desktop_gateway_config_id
+        .as_deref()
+        .filter(|value| UUID_RE.is_match(value))
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let account_name = account.email.trim();
+    let entry_name = if account_name.is_empty() {
+        "Default"
+    } else {
+        account_name
+    };
+    fs::create_dir_all(&config_library_dir)
+        .map_err(|e| format!("创建 Claude Gateway configLibrary 失败: {}", e))?;
+    remove_gateway_configs_from_config_library(config_library_dir)?;
+    let meta_path = config_library_dir.join("_meta.json");
+    let mut meta = read_config_file(&meta_path)?.unwrap_or_else(|| json!({}));
+    if !meta.is_object() {
+        meta = json!({});
+    }
+    let object = meta
+        .as_object_mut()
+        .ok_or_else(|| "Claude configLibrary 元数据结构非法".to_string())?;
+    let mut entries = object
+        .get("entries")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    entries.retain(|entry| entry.get("id").and_then(Value::as_str) != Some(config_id.as_str()));
+    entries.push(json!({
+        "id": config_id.clone(),
+        "name": entry_name,
+    }));
+    object.insert("appliedId".to_string(), Value::String(config_id.clone()));
+    object.insert("entries".to_string(), Value::Array(entries));
+    write_config_file(&meta_path, &meta)?;
+    write_config_file(
+        &config_library_dir.join(format!("{}.json", config_id)),
+        &build_desktop_gateway_provider_config(account)?,
+    )?;
+    Ok(config_id)
+}
+
+fn write_desktop_gateway_profile(account: &ClaudeAccount, target_dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(target_dir)
+        .map_err(|e| format!("创建 Claude Gateway profile 失败: {}", e))?;
+    write_desktop_deployment_mode(&target_dir.join(CLAUDE_DESKTOP_CONFIG_FILE_NAME), "3p")?;
+    let config_id = write_desktop_gateway_config_library(
+        account,
+        &target_dir.join(CLAUDE_DESKTOP_CONFIG_LIBRARY_DIR),
+    )?;
+    validate_desktop_deployment_mode(&target_dir.join(CLAUDE_DESKTOP_CONFIG_FILE_NAME), "3p")?;
+    validate_desktop_gateway_meta(
+        &target_dir
+            .join(CLAUDE_DESKTOP_CONFIG_LIBRARY_DIR)
+            .join("_meta.json"),
+        &config_id,
+    )?;
+    Ok(())
+}
+
+fn write_default_desktop_gateway_profile(account: &ClaudeAccount) -> Result<(), String> {
+    let paths = get_default_claude_desktop_gateway_config_paths()?;
+    write_desktop_deployment_mode(&paths.normal_config_path, "3p")?;
+    write_desktop_deployment_mode(&paths.threep_config_path, "3p")?;
+    let config_id = write_desktop_gateway_config_library(account, &paths.config_library_dir)?;
+    validate_desktop_deployment_mode(&paths.normal_config_path, "3p")?;
+    validate_desktop_deployment_mode(&paths.threep_config_path, "3p")?;
+    validate_desktop_gateway_meta(&paths.config_library_meta_path(), &config_id)?;
+    logger::log_info(&format!(
+        "[Claude Gateway] default profile applied: account_id={}, config_id={}, normal_config={}, threep_config={}, config_library={}",
+        account.id,
+        config_id,
+        paths.normal_config_path.display(),
+        paths.threep_config_path.display(),
+        paths.config_library_dir.display()
+    ));
+    Ok(())
+}
+
+fn restore_default_desktop_gateway_official_config() -> Result<(), String> {
+    let paths = get_default_claude_desktop_gateway_config_paths()?;
+    write_desktop_deployment_mode(&paths.normal_config_path, "1p")?;
+    write_desktop_deployment_mode(&paths.threep_config_path, "1p")?;
+    remove_gateway_configs_from_config_library(&paths.config_library_dir)?;
+    validate_desktop_deployment_mode(&paths.normal_config_path, "1p")?;
+    validate_desktop_deployment_mode(&paths.threep_config_path, "1p")?;
+    Ok(())
+}
+
 pub fn restore_desktop_account_to_profile(
     account_id: &str,
     target_dir: &Path,
@@ -2868,19 +4255,41 @@ pub fn restore_desktop_account_to_profile(
 ) -> Result<(), String> {
     let account = load_account(account_id).ok_or_else(|| "Claude 账号不存在".to_string())?;
     if account.auth_mode != ClaudeAuthMode::DesktopOAuth {
-        return Err("绑定账号不是 Claude Desktop 登录态，无法写入 Desktop profile。".to_string());
+        return Err("绑定账号不是 Claude 登录态，无法写入 Claude profile。".to_string());
     }
     let snapshot_dir = account
         .desktop_profile_dir
         .as_deref()
         .and_then(|value| normalize_non_empty(Some(value)))
         .map(PathBuf::from)
-        .ok_or_else(|| "Claude Desktop 账号缺少 profile 快照".to_string())?;
+        .ok_or_else(|| "Claude 账号缺少 profile 快照".to_string())?;
 
     if backup_existing {
         let _backup_dir = backup_current_desktop_profile(target_dir)?;
     }
+    remove_desktop_gateway_profile_config(target_dir)?;
     restore_desktop_profile_snapshot(&snapshot_dir, target_dir)?;
+    remove_desktop_gateway_profile_config(target_dir)?;
+
+    let mut updated = account.clone();
+    updated.last_used = now_ts_ms();
+    save_account_and_index(updated)?;
+    Ok(())
+}
+
+pub fn restore_desktop_gateway_account_to_profile(
+    account_id: &str,
+    target_dir: &Path,
+    backup_existing: bool,
+) -> Result<(), String> {
+    let account = load_account(account_id).ok_or_else(|| "Claude 账号不存在".to_string())?;
+    if account.auth_mode != ClaudeAuthMode::DesktopGateway {
+        return Err("绑定账号不是 Claude Gateway 类型。".to_string());
+    }
+    if backup_existing {
+        let _backup_dir = backup_current_desktop_profile(target_dir)?;
+    }
+    write_desktop_gateway_profile(&account, target_dir)?;
 
     let mut updated = account.clone();
     updated.last_used = now_ts_ms();
@@ -2891,7 +4300,9 @@ pub fn restore_desktop_account_to_profile(
 pub fn restore_desktop_account_to_default_profile(account_id: &str) -> Result<(), String> {
     let target_dir = get_default_claude_desktop_user_data_dir()?;
     quit_claude_desktop_for_profile_write()?;
-    restore_desktop_account_to_profile(account_id, &target_dir, true)
+    restore_default_desktop_gateway_official_config()?;
+    restore_desktop_account_to_profile(account_id, &target_dir, true)?;
+    restore_default_desktop_gateway_official_config()
 }
 
 fn backup_current_desktop_profile(target_dir: &Path) -> Result<Option<PathBuf>, String> {
@@ -2934,40 +4345,433 @@ fn find_desktop_auth_helper_script() -> Result<PathBuf, String> {
         .find(|path| path.exists())
         .ok_or_else(|| {
             format!(
-                "未找到 Claude Desktop 授权 helper 脚本，请确认 {} 存在。",
+                "未找到 Claude 授权 helper 脚本，请确认 {} 存在。",
                 CLAUDE_DESKTOP_AUTH_HELPER_SCRIPT
             )
         })
 }
 
-fn find_electron_executable_for_desktop_auth() -> Result<PathBuf, String> {
+#[derive(Debug, Clone)]
+struct ElectronRuntimeAsset {
+    platform_key: &'static str,
+    file_name: &'static str,
+    sha256: &'static str,
+    executable_relative: &'static str,
+}
+
+#[derive(Clone)]
+struct ClaudeDesktopLoginProgressContext {
+    app: AppHandle,
+    progress_id: String,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct ClaudeDesktopLoginProgressPayload {
+    progress_id: String,
+    phase: String,
+    percent: Option<f64>,
+    downloaded_bytes: Option<u64>,
+    total_bytes: Option<u64>,
+}
+
+fn emit_desktop_login_progress(
+    context: Option<&ClaudeDesktopLoginProgressContext>,
+    phase: &str,
+    percent: Option<f64>,
+    downloaded_bytes: Option<u64>,
+    total_bytes: Option<u64>,
+) {
+    let Some(context) = context else {
+        return;
+    };
+    let payload = ClaudeDesktopLoginProgressPayload {
+        progress_id: context.progress_id.clone(),
+        phase: phase.to_string(),
+        percent: percent.map(|value| value.clamp(0.0, 100.0)),
+        downloaded_bytes,
+        total_bytes,
+    };
+    let _ = context
+        .app
+        .emit(CLAUDE_DESKTOP_LOGIN_PROGRESS_EVENT, payload);
+}
+
+fn electron_runtime_asset_for_current_platform() -> Result<ElectronRuntimeAsset, String> {
+    let arch = std::env::consts::ARCH;
+    #[cfg(target_os = "macos")]
+    {
+        return match arch {
+            "aarch64" => Ok(ElectronRuntimeAsset {
+                platform_key: "darwin-arm64",
+                file_name: "electron-v42.4.0-darwin-arm64.zip",
+                sha256: "3ce55988c9998bcd1e9c69478dd26887b90e8f8010441172e520e94ba575e520",
+                executable_relative: "Electron.app/Contents/MacOS/Electron",
+            }),
+            "x86_64" => Ok(ElectronRuntimeAsset {
+                platform_key: "darwin-x64",
+                file_name: "electron-v42.4.0-darwin-x64.zip",
+                sha256: "0f141809eebe3f3f8c8f8377c10c93f21a39433f71526598de5e989f452cae29",
+                executable_relative: "Electron.app/Contents/MacOS/Electron",
+            }),
+            _ => Err(format!(
+                "当前 macOS 架构暂不支持自动下载 Electron: {}",
+                arch
+            )),
+        };
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        return match arch {
+            "x86_64" => Ok(ElectronRuntimeAsset {
+                platform_key: "win32-x64",
+                file_name: "electron-v42.4.0-win32-x64.zip",
+                sha256: "ffc056685b4a769d7977ef3d58bdc332446d081f025ee074d77b498d2962e2cd",
+                executable_relative: "electron.exe",
+            }),
+            "aarch64" => Ok(ElectronRuntimeAsset {
+                platform_key: "win32-arm64",
+                file_name: "electron-v42.4.0-win32-arm64.zip",
+                sha256: "5d576f908c9e88209dfe8a17f7e84c4949288c2ef611637c301d562bc8d08d61",
+                executable_relative: "electron.exe",
+            }),
+            _ => Err(format!(
+                "当前 Windows 架构暂不支持自动下载 Electron: {}",
+                arch
+            )),
+        };
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        return match arch {
+            "x86_64" => Ok(ElectronRuntimeAsset {
+                platform_key: "linux-x64",
+                file_name: "electron-v42.4.0-linux-x64.zip",
+                sha256: "9a8194635548490a56099cc4c2b116738ae56834dee4472506d5a8b262bcbda4",
+                executable_relative: "electron",
+            }),
+            "aarch64" => Ok(ElectronRuntimeAsset {
+                platform_key: "linux-arm64",
+                file_name: "electron-v42.4.0-linux-arm64.zip",
+                sha256: "d3bf612de0b651302fb46e50ed3282b609ea9d4d99bb296f7c9bb8ffd92fd69b",
+                executable_relative: "electron",
+            }),
+            _ => Err(format!(
+                "当前 Linux 架构暂不支持自动下载 Electron: {}",
+                arch
+            )),
+        };
+    }
+
+    #[allow(unreachable_code)]
+    Err(format!(
+        "当前平台暂不支持自动下载 Electron: {}-{}",
+        std::env::consts::OS,
+        arch
+    ))
+}
+
+fn electron_runtime_root_dir() -> Result<PathBuf, String> {
+    Ok(get_data_dir()?
+        .join(CLAUDE_DESKTOP_ELECTRON_RUNTIME_DIR)
+        .join(CLAUDE_DESKTOP_ELECTRON_VERSION))
+}
+
+fn electron_runtime_download_url(asset: &ElectronRuntimeAsset) -> String {
+    format!(
+        "https://github.com/electron/electron/releases/download/v{}/{}",
+        CLAUDE_DESKTOP_ELECTRON_VERSION, asset.file_name
+    )
+}
+
+fn sha256_file_hex(path: &Path) -> Result<String, String> {
+    let mut file =
+        File::open(path).map_err(|e| format!("读取 Electron runtime 文件失败: {}", e))?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 1024 * 256];
+    loop {
+        let read = file
+            .read(&mut buffer)
+            .map_err(|e| format!("读取 Electron runtime 文件失败: {}", e))?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    let digest = hasher.finalize();
+    Ok(hex_encode(&digest))
+}
+
+fn electron_runtime_zip_path(asset: &ElectronRuntimeAsset) -> Result<PathBuf, String> {
+    Ok(electron_runtime_root_dir()?.join(asset.file_name))
+}
+
+fn verify_cached_electron_zip(asset: &ElectronRuntimeAsset, zip_path: &Path) -> bool {
+    if !zip_path.exists() {
+        return false;
+    }
+    match sha256_file_hex(zip_path) {
+        Ok(actual) if actual.eq_ignore_ascii_case(asset.sha256) => true,
+        Ok(actual) => {
+            logger::log_warn(&format!(
+                "[Claude Auth] Electron runtime 缓存校验失败，准备重新下载: path={}, expected={}, actual={}",
+                zip_path.display(),
+                asset.sha256,
+                actual
+            ));
+            let _ = fs::remove_file(zip_path);
+            false
+        }
+        Err(error) => {
+            logger::log_warn(&format!(
+                "[Claude Auth] Electron runtime 缓存读取失败，准备重新下载: path={}, error={}",
+                zip_path.display(),
+                error
+            ));
+            let _ = fs::remove_file(zip_path);
+            false
+        }
+    }
+}
+
+fn download_electron_runtime_zip(
+    asset: &ElectronRuntimeAsset,
+    zip_path: &Path,
+    progress: Option<&ClaudeDesktopLoginProgressContext>,
+) -> Result<(), String> {
+    emit_desktop_login_progress(progress, "check-cache", Some(10.0), None, None);
+    if verify_cached_electron_zip(asset, zip_path) {
+        emit_desktop_login_progress(progress, "cached", Some(82.0), None, None);
+        return Ok(());
+    }
+
+    if let Some(parent) = zip_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("创建 Electron runtime 缓存目录失败: {}", e))?;
+    }
+
+    let url = electron_runtime_download_url(asset);
+    emit_desktop_login_progress(progress, "download-start", Some(12.0), Some(0), None);
+    logger::log_info(&format!(
+        "[Claude Auth] 开始下载 Electron runtime: url={}, target={}",
+        url,
+        zip_path.display()
+    ));
+
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("Cockpit-Tools")
+        .timeout(Duration::from_secs(15 * 60))
+        .build()
+        .map_err(|e| format!("创建 Electron runtime 下载客户端失败: {}", e))?;
+    let mut response = client
+        .get(&url)
+        .send()
+        .map_err(|e| format!("下载 Electron runtime 失败: {}", e))?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "下载 Electron runtime 失败: HTTP {} ({})",
+            response.status(),
+            url
+        ));
+    }
+    let total_bytes = response.content_length();
+
+    let temp_path = zip_path.with_extension("zip.part");
+    let mut temp_file = File::create(&temp_path)
+        .map_err(|e| format!("创建 Electron runtime 临时文件失败: {}", e))?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 1024 * 256];
+    let mut downloaded: u64 = 0;
+    let mut last_progress_emit = Instant::now();
+    let mut last_progress_bytes = 0u64;
+    const MAX_ELECTRON_RUNTIME_DOWNLOAD_BYTES: u64 = 350 * 1024 * 1024;
+    loop {
+        let read = response
+            .read(&mut buffer)
+            .map_err(|e| format!("读取 Electron runtime 下载数据失败: {}", e))?;
+        if read == 0 {
+            break;
+        }
+        downloaded += read as u64;
+        if downloaded > MAX_ELECTRON_RUNTIME_DOWNLOAD_BYTES {
+            let _ = fs::remove_file(&temp_path);
+            return Err("Electron runtime 下载内容超过预期大小，已停止。".to_string());
+        }
+        hasher.update(&buffer[..read]);
+        temp_file
+            .write_all(&buffer[..read])
+            .map_err(|e| format!("写入 Electron runtime 临时文件失败: {}", e))?;
+        let should_emit = downloaded.saturating_sub(last_progress_bytes) >= 1024 * 1024
+            || last_progress_emit.elapsed() >= Duration::from_millis(500);
+        if should_emit {
+            let percent = total_bytes
+                .filter(|total| *total > 0)
+                .map(|total| 15.0 + ((downloaded as f64 / total as f64).min(1.0) * 50.0));
+            emit_desktop_login_progress(
+                progress,
+                "downloading",
+                percent,
+                Some(downloaded),
+                total_bytes,
+            );
+            last_progress_emit = Instant::now();
+            last_progress_bytes = downloaded;
+        }
+    }
+    emit_desktop_login_progress(
+        progress,
+        "downloaded",
+        Some(65.0),
+        Some(downloaded),
+        total_bytes,
+    );
+    temp_file
+        .sync_all()
+        .map_err(|e| format!("同步 Electron runtime 临时文件失败: {}", e))?;
+    drop(temp_file);
+
+    emit_desktop_login_progress(
+        progress,
+        "verify",
+        Some(68.0),
+        Some(downloaded),
+        total_bytes,
+    );
+    let actual = hex_encode(&hasher.finalize());
+    if !actual.eq_ignore_ascii_case(asset.sha256) {
+        let _ = fs::remove_file(&temp_path);
+        return Err(format!(
+            "Electron runtime 校验失败: expected={}, actual={}",
+            asset.sha256, actual
+        ));
+    }
+
+    if zip_path.exists() {
+        let _ = fs::remove_file(zip_path);
+    }
+    fs::rename(&temp_path, zip_path)
+        .map_err(|e| format!("保存 Electron runtime 缓存失败: {}", e))?;
+    logger::log_info(&format!(
+        "[Claude Auth] Electron runtime 下载完成: path={}, bytes={}",
+        zip_path.display(),
+        downloaded
+    ));
+    Ok(())
+}
+
+fn extract_electron_runtime_zip(
+    asset: &ElectronRuntimeAsset,
+    zip_path: &Path,
+    runtime_dir: &Path,
+    progress: Option<&ClaudeDesktopLoginProgressContext>,
+) -> Result<(), String> {
+    emit_desktop_login_progress(progress, "extract", Some(74.0), None, None);
+    let parent = runtime_dir
+        .parent()
+        .ok_or_else(|| format!("无法定位 Electron runtime 目录: {}", runtime_dir.display()))?;
+    fs::create_dir_all(parent).map_err(|e| format!("创建 Electron runtime 目录失败: {}", e))?;
+    let staging_dir = parent.join(format!(
+        ".{}.extracting.{}",
+        asset.platform_key,
+        std::process::id()
+    ));
+    let _ = remove_path_if_exists(&staging_dir);
+    fs::create_dir_all(&staging_dir)
+        .map_err(|e| format!("创建 Electron runtime 解压目录失败: {}", e))?;
+
+    let archive_file =
+        File::open(zip_path).map_err(|e| format!("打开 Electron runtime 压缩包失败: {}", e))?;
+    let mut archive = zip::ZipArchive::new(archive_file)
+        .map_err(|e| format!("解析 Electron runtime 压缩包失败: {}", e))?;
+    archive
+        .extract(&staging_dir)
+        .map_err(|e| format!("解压 Electron runtime 失败: {}", e))?;
+
+    let executable = staging_dir.join(asset.executable_relative);
+    if !executable.exists() {
+        let _ = remove_path_if_exists(&staging_dir);
+        return Err(format!(
+            "Electron runtime 解压后缺少可执行文件: {}",
+            executable.display()
+        ));
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&executable, fs::Permissions::from_mode(0o755));
+    }
+
+    if runtime_dir.exists() {
+        remove_path_if_exists(runtime_dir)?;
+    }
+    fs::rename(&staging_dir, runtime_dir)
+        .map_err(|e| format!("保存 Electron runtime 解压目录失败: {}", e))?;
+    emit_desktop_login_progress(progress, "runtime-ready", Some(86.0), None, None);
+    Ok(())
+}
+
+fn ensure_downloaded_electron_runtime(
+    progress: Option<&ClaudeDesktopLoginProgressContext>,
+) -> Result<PathBuf, String> {
+    let _guard = CLAUDE_DESKTOP_ELECTRON_RUNTIME_LOCK
+        .lock()
+        .map_err(|_| "Electron runtime 下载锁已损坏".to_string())?;
+    emit_desktop_login_progress(progress, "resolve-runtime", Some(6.0), None, None);
+    let asset = electron_runtime_asset_for_current_platform()?;
+    let runtime_dir = electron_runtime_root_dir()?.join(asset.platform_key);
+    let executable = runtime_dir.join(asset.executable_relative);
+    if executable.exists() {
+        logger::log_info(&format!(
+            "[Claude Auth] 使用已缓存 Electron runtime: {}",
+            executable.display()
+        ));
+        emit_desktop_login_progress(progress, "cached", Some(86.0), None, None);
+        return Ok(executable);
+    }
+
+    let zip_path = electron_runtime_zip_path(&asset)?;
+    download_electron_runtime_zip(&asset, &zip_path, progress)?;
+    extract_electron_runtime_zip(&asset, &zip_path, &runtime_dir, progress)?;
+    let executable = runtime_dir.join(asset.executable_relative);
+    if executable.exists() {
+        logger::log_info(&format!(
+            "[Claude Auth] Electron runtime 已准备: {}",
+            executable.display()
+        ));
+        return Ok(executable);
+    }
+    Err(format!(
+        "Electron runtime 已下载但不可用: {}",
+        executable.display()
+    ))
+}
+
+fn find_electron_executable_for_desktop_auth(
+    progress: Option<&ClaudeDesktopLoginProgressContext>,
+) -> Result<PathBuf, String> {
+    emit_desktop_login_progress(progress, "resolve-runtime", Some(3.0), None, None);
     if let Ok(value) = std::env::var("CLAUDE_DESKTOP_AUTH_ELECTRON") {
         let trimmed = value.trim();
         if !trimmed.is_empty() {
             let path = PathBuf::from(trimmed);
             if path.exists() {
+                emit_desktop_login_progress(progress, "cached", Some(86.0), None, None);
                 return Ok(path);
             }
         }
     }
 
     let mut candidates = Vec::new();
-    if let Some(resource_dir) = get_desktop_auth_resource_dir() {
-        candidates.extend(electron_resource_executable_candidates(&resource_dir));
-    }
     if let Ok(current_dir) = std::env::current_dir() {
         candidates.extend(electron_node_modules_executable_candidates(&current_dir));
-        candidates.extend(electron_resource_executable_candidates(
-            &current_dir.join("src-tauri").join("resources"),
-        ));
     }
     if let Ok(exe) = std::env::current_exe() {
         let mut current = exe.parent();
         while let Some(dir) = current {
             candidates.extend(electron_node_modules_executable_candidates(dir));
-            candidates.extend(electron_resource_executable_candidates(
-                &dir.join("src-tauri").join("resources"),
-            ));
             current = dir.parent();
         }
     }
@@ -2986,45 +4790,26 @@ fn find_electron_executable_for_desktop_auth() -> Result<PathBuf, String> {
 
     for path in candidates {
         if path.exists() {
-            logger::log_info(&format!(
-                "[Claude Desktop Auth] 使用 Electron: {}",
-                path.display()
-            ));
+            logger::log_info(&format!("[Claude Auth] 使用 Electron: {}", path.display()));
+            emit_desktop_login_progress(progress, "cached", Some(86.0), None, None);
             return Ok(path);
         }
     }
 
-    Err(format!(
-        "未找到 Electron 运行时，无法在平台内打开 Claude Desktop 授权窗口。请确认安装包包含 electron 资源；开发环境请先执行 npm install，或设置 CLAUDE_DESKTOP_AUTH_ELECTRON。已检查: {}",
-        checked
-    ))
-}
-
-fn electron_resource_executable_candidates(resource_dir: &Path) -> Vec<PathBuf> {
-    let electron_root = resource_dir.join("electron");
-    let mut candidates = Vec::new();
-    #[cfg(target_os = "windows")]
-    {
-        candidates.push(electron_root.join("electron.exe"));
-        candidates.push(electron_root.join("dist").join("electron.exe"));
+    match ensure_downloaded_electron_runtime(progress) {
+        Ok(path) => return Ok(path),
+        Err(error) => {
+            let checked_detail = if checked.is_empty() {
+                "(无本地候选路径)".to_string()
+            } else {
+                checked
+            };
+            return Err(format!(
+                "未找到本地 Electron 运行时，且自动准备失败: {}。已检查: {}",
+                error, checked_detail
+            ));
+        }
     }
-    #[cfg(target_os = "macos")]
-    {
-        candidates.push(
-            electron_root
-                .join("Electron.app")
-                .join("Contents")
-                .join("MacOS")
-                .join("Electron"),
-        );
-        candidates.push(electron_root.join("electron"));
-    }
-    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
-    {
-        candidates.push(electron_root.join("electron"));
-        candidates.push(electron_root.join("dist").join("electron"));
-    }
-    candidates
 }
 
 fn electron_node_modules_executable_candidates(root: &Path) -> Vec<PathBuf> {
@@ -3057,6 +4842,73 @@ fn electron_node_modules_executable_candidates(root: &Path) -> Vec<PathBuf> {
     }
 
     candidates
+}
+
+#[cfg(test)]
+fn test_electron_runtime_asset_for(os: &str, arch: &str) -> Option<ElectronRuntimeAsset> {
+    match (os, arch) {
+        ("macos", "aarch64") => Some(ElectronRuntimeAsset {
+            platform_key: "darwin-arm64",
+            file_name: "electron-v42.4.0-darwin-arm64.zip",
+            sha256: "3ce55988c9998bcd1e9c69478dd26887b90e8f8010441172e520e94ba575e520",
+            executable_relative: "Electron.app/Contents/MacOS/Electron",
+        }),
+        ("macos", "x86_64") => Some(ElectronRuntimeAsset {
+            platform_key: "darwin-x64",
+            file_name: "electron-v42.4.0-darwin-x64.zip",
+            sha256: "0f141809eebe3f3f8c8f8377c10c93f21a39433f71526598de5e989f452cae29",
+            executable_relative: "Electron.app/Contents/MacOS/Electron",
+        }),
+        ("windows", "x86_64") => Some(ElectronRuntimeAsset {
+            platform_key: "win32-x64",
+            file_name: "electron-v42.4.0-win32-x64.zip",
+            sha256: "ffc056685b4a769d7977ef3d58bdc332446d081f025ee074d77b498d2962e2cd",
+            executable_relative: "electron.exe",
+        }),
+        ("windows", "aarch64") => Some(ElectronRuntimeAsset {
+            platform_key: "win32-arm64",
+            file_name: "electron-v42.4.0-win32-arm64.zip",
+            sha256: "5d576f908c9e88209dfe8a17f7e84c4949288c2ef611637c301d562bc8d08d61",
+            executable_relative: "electron.exe",
+        }),
+        ("linux", "x86_64") => Some(ElectronRuntimeAsset {
+            platform_key: "linux-x64",
+            file_name: "electron-v42.4.0-linux-x64.zip",
+            sha256: "9a8194635548490a56099cc4c2b116738ae56834dee4472506d5a8b262bcbda4",
+            executable_relative: "electron",
+        }),
+        ("linux", "aarch64") => Some(ElectronRuntimeAsset {
+            platform_key: "linux-arm64",
+            file_name: "electron-v42.4.0-linux-arm64.zip",
+            sha256: "d3bf612de0b651302fb46e50ed3282b609ea9d4d99bb296f7c9bb8ffd92fd69b",
+            executable_relative: "electron",
+        }),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod electron_runtime_tests {
+    use super::{electron_runtime_download_url, test_electron_runtime_asset_for};
+
+    #[test]
+    fn electron_runtime_assets_are_pinned_with_sha256() {
+        for (os, arch, platform_key) in [
+            ("macos", "aarch64", "darwin-arm64"),
+            ("macos", "x86_64", "darwin-x64"),
+            ("windows", "x86_64", "win32-x64"),
+            ("windows", "aarch64", "win32-arm64"),
+            ("linux", "x86_64", "linux-x64"),
+            ("linux", "aarch64", "linux-arm64"),
+        ] {
+            let asset = test_electron_runtime_asset_for(os, arch).expect("asset should exist");
+            assert_eq!(asset.platform_key, platform_key);
+            assert!(asset.file_name.starts_with("electron-v42.4.0-"));
+            assert_eq!(asset.sha256.len(), 64);
+            assert!(asset.sha256.chars().all(|ch| ch.is_ascii_hexdigit()));
+            assert!(electron_runtime_download_url(&asset).contains(asset.file_name));
+        }
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -3096,14 +4948,50 @@ fn launch_platform_desktop_auth_helper_with_args(
     mode: &str,
     extra_args: &[(&str, &Path)],
 ) -> Result<u32, String> {
+    launch_platform_desktop_auth_helper_with_args_and_progress(
+        user_data_dir,
+        status_file,
+        export_file,
+        mode,
+        extra_args,
+        None,
+    )
+}
+
+fn launch_platform_desktop_auth_helper_with_progress(
+    user_data_dir: &Path,
+    status_file: &Path,
+    export_file: &Path,
+    mode: &str,
+    progress: Option<&ClaudeDesktopLoginProgressContext>,
+) -> Result<u32, String> {
+    launch_platform_desktop_auth_helper_with_args_and_progress(
+        user_data_dir,
+        status_file,
+        export_file,
+        mode,
+        &[],
+        progress,
+    )
+}
+
+fn launch_platform_desktop_auth_helper_with_args_and_progress(
+    user_data_dir: &Path,
+    status_file: &Path,
+    export_file: &Path,
+    mode: &str,
+    extra_args: &[(&str, &Path)],
+    progress: Option<&ClaudeDesktopLoginProgressContext>,
+) -> Result<u32, String> {
+    emit_desktop_login_progress(progress, "resolve-runtime", Some(2.0), None, None);
     let helper_script = find_desktop_auth_helper_script()?;
-    let electron = find_electron_executable_for_desktop_auth()?;
+    let electron = find_electron_executable_for_desktop_auth(progress)?;
     let helper_script_arg = electron_cli_path_arg(&helper_script);
     let stdout_log = user_data_dir.join("claude_desktop_auth_helper.stdout.log");
     let stderr_log = user_data_dir.join("claude_desktop_auth_helper.stderr.log");
     let mut command = std::process::Command::new(electron);
     logger::log_info(&format!(
-        "[Claude Desktop Auth] 启动 helper: script={}, mode={}, user_data_dir={}, status_file={}, export_file={}",
+        "[Claude Auth] 启动 helper: script={}, mode={}, user_data_dir={}, status_file={}, export_file={}",
         helper_script_arg,
         mode,
         user_data_dir.display(),
@@ -3137,11 +5025,14 @@ fn launch_platform_desktop_auth_helper_with_args(
     for (name, path) in extra_args {
         command.arg(name).arg(path);
     }
-    command.arg("--url").arg(if mode == "cookie_probe" {
-        "https://claude.ai/settings/usage"
-    } else {
-        "https://claude.ai/"
-    });
+    emit_desktop_login_progress(progress, "launch", Some(92.0), None, None);
+    command
+        .arg("--url")
+        .arg(if mode == "cookie_probe" || mode == "verify" {
+            "https://claude.ai/settings/usage"
+        } else {
+            "https://claude.ai/"
+        });
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -3149,12 +5040,12 @@ fn launch_platform_desktop_auth_helper_with_args(
     }
     let mut child = command
         .spawn()
-        .map_err(|e| format!("启动 Claude Desktop 授权窗口失败: {}", e))?;
+        .map_err(|e| format!("启动 Claude 授权窗口失败: {}", e))?;
     let child_id = child.id();
     std::thread::sleep(Duration::from_millis(300));
     if let Some(status) = child
         .try_wait()
-        .map_err(|e| format!("检查 Claude Desktop 授权窗口进程失败: {}", e))?
+        .map_err(|e| format!("检查 Claude 授权窗口进程失败: {}", e))?
     {
         let stderr = fs::read_to_string(&stderr_log).unwrap_or_default();
         let stdout = fs::read_to_string(&stdout_log).unwrap_or_default();
@@ -3164,7 +5055,7 @@ fn launch_platform_desktop_auth_helper_with_args(
             .collect::<Vec<_>>()
             .join("\n");
         return Err(format!(
-            "Claude Desktop 授权窗口启动后立即退出: {}{}",
+            "Claude 授权窗口启动后立即退出: {}{}",
             status,
             if detail.is_empty() {
                 "".to_string()
@@ -3174,33 +5065,50 @@ fn launch_platform_desktop_auth_helper_with_args(
         ));
     }
     logger::log_info(&format!(
-        "[Claude Desktop Auth] helper 已启动: pid={}, stdout={}, stderr={}",
+        "[Claude Auth] helper 已启动: pid={}, stdout={}, stderr={}",
         child_id,
         stdout_log.display(),
         stderr_log.display()
     ));
+    emit_desktop_login_progress(progress, "ready", Some(100.0), None, None);
     Ok(child_id)
 }
 
+#[cfg(target_os = "macos")]
 fn terminate_desktop_auth_helper(pid: Option<u32>) {
     let Some(pid) = pid else {
         return;
     };
-    #[cfg(unix)]
-    {
-        unsafe {
-            let _ = libc::kill(pid as i32, libc::SIGTERM);
-        }
-    }
-    #[cfg(target_os = "windows")]
-    {
-        let mut command = std::process::Command::new("taskkill");
-        command.args(["/PID", &pid.to_string(), "/T", "/F"]);
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
-        let _ = command.output();
-    }
-    std::thread::sleep(std::time::Duration::from_millis(500));
+    let _ = std::process::Command::new("kill")
+        .arg("-TERM")
+        .arg(pid.to_string())
+        .status();
+}
+
+#[cfg(target_os = "windows")]
+fn terminate_desktop_auth_helper(pid: Option<u32>) {
+    let Some(pid) = pid else {
+        return;
+    };
+    use std::os::windows::process::CommandExt;
+    let _ = std::process::Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .creation_flags(0x08000000)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
+#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+fn terminate_desktop_auth_helper(pid: Option<u32>) {
+    let Some(pid) = pid else {
+        return;
+    };
+    let _ = std::process::Command::new("kill")
+        .arg("-TERM")
+        .arg(pid.to_string())
+        .status();
 }
 
 #[cfg(target_os = "macos")]
@@ -3212,16 +5120,47 @@ fn is_claude_desktop_running() -> bool {
         .unwrap_or(false)
 }
 
-#[cfg(target_os = "windows")]
-fn is_claude_desktop_running() -> bool {
-    let output = std::process::Command::new("tasklist")
-        .args(["/FI", "IMAGENAME eq claude.exe", "/NH"])
+#[cfg(target_os = "macos")]
+fn collect_claude_desktop_main_pids() -> Vec<u32> {
+    let output = std::process::Command::new("pgrep")
+        .args(["-x", "Claude"])
         .output();
-    output
+    let mut pids = output
         .ok()
         .and_then(|output| String::from_utf8(output.stdout).ok())
-        .map(|stdout| stdout.to_ascii_lowercase().contains("claude.exe"))
-        .unwrap_or(false)
+        .map(|stdout| {
+            stdout
+                .lines()
+                .filter_map(|line| line.trim().parse::<u32>().ok())
+                .filter(|pid| *pid != 0)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    pids.sort_unstable();
+    pids.dedup();
+    pids
+}
+
+#[cfg(target_os = "macos")]
+fn force_kill_claude_desktop_main_processes() {
+    let pids = collect_claude_desktop_main_pids();
+    if pids.is_empty() {
+        return;
+    }
+    logger::log_warn(&format!(
+        "[Claude] force killing main processes before profile write: {}",
+        crate::modules::process::summarize_pid_list_for_log(&pids)
+    ));
+    for pid in pids {
+        let _ = std::process::Command::new("kill")
+            .args(["-9", &pid.to_string()])
+            .output();
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn is_claude_desktop_running() -> bool {
+    crate::modules::claude_instance::resolve_claude_pid(None, None).is_some()
 }
 
 #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
@@ -3238,6 +5177,7 @@ fn quit_claude_desktop_for_profile_write() -> Result<(), String> {
     if !is_claude_desktop_running() {
         return Ok(());
     }
+    logger::log_info("[Claude] closing Claude before profile write");
     let _ = std::process::Command::new("osascript")
         .args([
             "-e",
@@ -3247,40 +5187,7 @@ fn quit_claude_desktop_for_profile_write() -> Result<(), String> {
             ),
         ])
         .output();
-    for _ in 0..30 {
-        if !is_claude_desktop_running() {
-            return Ok(());
-        }
-        std::thread::sleep(std::time::Duration::from_millis(250));
-    }
-    Err("Claude Desktop 仍在运行，无法安全写入登录态。请先退出 Claude 后重试。".to_string())
-}
-
-#[cfg(target_os = "windows")]
-fn quit_claude_desktop_for_profile_write() -> Result<(), String> {
-    if !is_claude_desktop_running() {
-        return Ok(());
-    }
-
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-    logger::log_info("[Claude Desktop] closing claude.exe before profile write");
-    let graceful = std::process::Command::new("taskkill")
-        .args(["/IM", "claude.exe", "/T"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output();
-    if let Err(error) = graceful {
-        logger::log_warn(&format!(
-            "[Claude Desktop] graceful taskkill failed: {}",
-            error
-        ));
-    }
-
-    for _ in 0..20 {
+    for _ in 0..40 {
         if !is_claude_desktop_running() {
             std::thread::sleep(std::time::Duration::from_millis(300));
             return Ok(());
@@ -3288,23 +5195,24 @@ fn quit_claude_desktop_for_profile_write() -> Result<(), String> {
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
 
-    logger::log_warn(
-        "[Claude Desktop] claude.exe still running; forcing close before profile write",
-    );
-    let force = std::process::Command::new("taskkill")
-        .args(["/IM", "claude.exe", "/T", "/F"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .map_err(|e| format!("退出 Claude Desktop 失败: {}", e))?;
-    if !force.status.success() && is_claude_desktop_running() {
-        return Err(
-            "Claude Desktop 仍在运行，无法安全写入登录态。请先退出 Claude 后重试。".to_string(),
-        );
+    if let Ok(target_dir) = get_default_claude_desktop_user_data_dir() {
+        let target_dir = target_dir.to_string_lossy().to_string();
+        if let Err(error) = crate::modules::claude_instance::close_claude(&[target_dir], 8) {
+            logger::log_warn(&format!(
+                "[Claude] managed close before profile write failed: {}",
+                error
+            ));
+        }
+    }
+    for _ in 0..24 {
+        if !is_claude_desktop_running() {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
     }
 
+    force_kill_claude_desktop_main_processes();
     for _ in 0..20 {
         if !is_claude_desktop_running() {
             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -3313,7 +5221,21 @@ fn quit_claude_desktop_for_profile_write() -> Result<(), String> {
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
 
-    Err("Claude Desktop 仍在运行，无法安全写入登录态。请先退出 Claude 后重试。".to_string())
+    Err("Claude 仍在运行，无法安全写入登录态。请先退出 Claude 后重试。".to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn quit_claude_desktop_for_profile_write() -> Result<(), String> {
+    let target_dir = get_default_claude_desktop_user_data_dir()?
+        .to_string_lossy()
+        .to_string();
+    logger::log_info("[Claude] closing configured Claude Desktop before profile write");
+    crate::modules::claude_instance::close_claude(&[target_dir], 8)?;
+    if is_claude_desktop_running() {
+        return Err("Claude is still running, cannot safely write login state. Please quit Claude and retry.".to_string());
+    }
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    Ok(())
 }
 
 #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
@@ -3321,86 +5243,35 @@ fn quit_claude_desktop_for_profile_write() -> Result<(), String> {
     if !is_claude_desktop_running() {
         return Ok(());
     }
-    Err("Claude Desktop 仍在运行，无法安全写入登录态。请先退出 Claude 后重试。".to_string())
+    Err("Claude 仍在运行，无法安全写入登录态。请先退出 Claude 后重试。".to_string())
 }
 
 #[cfg(target_os = "macos")]
-fn launch_default_claude_desktop() {
-    let _ = std::process::Command::new("open")
+fn launch_default_claude_desktop() -> Result<(), String> {
+    std::process::Command::new("open")
         .args(["-b", CLAUDE_DESKTOP_BUNDLE_ID_MACOS])
-        .spawn();
-}
-
-#[cfg(target_os = "windows")]
-fn find_windows_claude_start_app_id() -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-    let output = std::process::Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            "Get-StartApps | Where-Object { $_.Name -eq 'Claude' } | Select-Object -First 1 -ExpandProperty AppID",
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .ok()?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        logger::log_warn(&format!(
-            "[Claude Desktop] Get-StartApps failed while resolving Windows launch id: {}",
-            stderr.trim()
-        ));
-        return None;
-    }
-
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(str::trim)
-        .find(|line| line.contains('!'))
-        .map(ToOwned::to_owned)
-}
-
-#[cfg(target_os = "windows")]
-fn launch_default_claude_desktop() {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-    let Some(app_id) = find_windows_claude_start_app_id() else {
-        logger::log_warn(
-            "[Claude Desktop] Windows Start Apps entry not found; Claude was not relaunched",
-        );
-        return;
-    };
-
-    let target = format!(r"shell:AppsFolder\{}", app_id);
-    match std::process::Command::new("explorer.exe")
-        .arg(&target)
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
         .spawn()
-    {
-        Ok(child) => logger::log_info(&format!(
-            "[Claude Desktop] launched Windows app id {} via explorer.exe pid={}",
-            app_id,
-            child.id()
-        )),
-        Err(error) => logger::log_warn(&format!(
-            "[Claude Desktop] failed to launch Windows app id {}: {}",
-            app_id, error
-        )),
-    }
+        .map(|_| ())
+        .map_err(|e| format!("Failed to launch Claude Desktop: {}", e))
+}
+
+#[cfg(target_os = "windows")]
+fn launch_default_claude_desktop() -> Result<(), String> {
+    let pid = crate::modules::claude_instance::start_claude_default_with_args_with_new_window(
+        &[],
+        false,
+    )?;
+    logger::log_info(&format!(
+        "[Claude] launched configured Claude Desktop pid={}",
+        pid
+    ));
+    Ok(())
 }
 
 #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
-fn launch_default_claude_desktop() {}
+fn launch_default_claude_desktop() -> Result<(), String> {
+    Err("APP_PATH_NOT_FOUND:claude".to_string())
+}
 
 fn import_desktop_profile_snapshot(
     source_dir: &Path,
@@ -3414,6 +5285,13 @@ fn import_desktop_profile_snapshot(
     let metadata = desktop_profile_metadata(source_dir, source)?;
     remove_path_if_exists(&snapshot_dir)?;
     copy_desktop_profile_snapshot(source_dir, &snapshot_dir)?;
+    if !desktop_profile_has_valid_cookies(&snapshot_dir) {
+        let _ = remove_path_if_exists(&snapshot_dir);
+        return Err(format!(
+            "Claude profile 快照保存失败，未找到有效登录态: {}",
+            snapshot_dir.display()
+        ));
+    }
 
     let now = now_ts_ms();
     let desktop_profile = desktop_profile_metadata_json(&metadata, &snapshot_dir, now);
@@ -3442,6 +5320,14 @@ fn import_desktop_profile_snapshot(
         api_key_field: None,
         api_model_catalog: None,
         api_extra_env: None,
+        desktop_gateway_auth_scheme: None,
+        desktop_gateway_credential_kind: None,
+        desktop_gateway_config_id: None,
+        desktop_gateway_profile_dir: None,
+        desktop_gateway_models: None,
+        desktop_gateway_connection_mode: None,
+        desktop_gateway_upstream_models: None,
+        desktop_gateway_model_mappings: None,
         desktop_profile_dir: Some(snapshot_dir.to_string_lossy().to_string()),
         desktop_profile_imported_at: Some(now),
         claude_credentials_raw: Some(json!({
@@ -3468,10 +5354,10 @@ fn import_desktop_profile_snapshot(
                 Ok(profile) => Some(profile),
                 Err(error) => {
                     logger::log_warn(&format!(
-                        "[Claude Desktop] 导入后自动刷新账号资料失败，已保留本地快照: {}",
+                        "[Claude] 导入后自动刷新账号资料失败，已保留本地快照: {}",
                         error
                     ));
-                    profile_error = Some(format!("Claude Desktop 资料刷新失败: {}", error));
+                    profile_error = Some(format!("Claude 资料刷新失败: {}", error));
                     None
                 }
             });
@@ -3483,9 +5369,8 @@ fn import_desktop_profile_snapshot(
                 if local_profile_applied || desktop_account_has_real_profile_data(&account) {
                     None
                 } else {
-                    desktop_web_profile_error_message(web_profile).or_else(|| {
-                        Some("Claude Desktop 资料接口未返回邮箱、头像或套餐字段。".to_string())
-                    })
+                    desktop_web_profile_error_message(web_profile)
+                        .or_else(|| Some("Claude 资料接口未返回邮箱、头像或套餐字段。".to_string()))
                 };
         }
     } else if profile_error.is_some()
@@ -3495,17 +5380,6 @@ fn import_desktop_profile_snapshot(
         account.status_reason = profile_error;
     }
     save_account_and_index(account)
-}
-
-pub fn import_desktop_from_local(account_name: Option<&str>) -> Result<ClaudeAccount, String> {
-    let was_running = is_claude_desktop_running();
-    let source_dir = get_default_claude_desktop_user_data_dir()?;
-    quit_claude_desktop_for_profile_write()?;
-    let result = import_desktop_profile_snapshot(&source_dir, account_name, "local_desktop");
-    if was_running {
-        launch_default_claude_desktop();
-    }
-    result
 }
 
 pub fn import_cli_from_local() -> Result<ClaudeAccount, String> {
@@ -3575,7 +5449,14 @@ pub fn sync_cli_account_from_config_dir_if_same(
     save_account_and_index(incoming).map(Some)
 }
 
-pub fn start_desktop_login() -> Result<ClaudeDesktopLoginStartResponse, String> {
+pub fn start_desktop_login(
+    app: Option<AppHandle>,
+    progress_id: Option<String>,
+) -> Result<ClaudeDesktopLoginStartResponse, String> {
+    let progress = app
+        .zip(progress_id.and_then(|value| normalize_non_empty(Some(&value))))
+        .map(|(app, progress_id)| ClaudeDesktopLoginProgressContext { app, progress_id });
+    emit_desktop_login_progress(progress.as_ref(), "start", Some(0.0), None, None);
     let _ = cancel_desktop_login(None);
     let login_id = generate_random_url_token(18);
     let user_data_dir = get_desktop_login_root_dir()?.join(&login_id);
@@ -3583,9 +5464,15 @@ pub fn start_desktop_login() -> Result<ClaudeDesktopLoginStartResponse, String> 
     let export_file = user_data_dir.join(CLAUDE_DESKTOP_AUTH_EXPORT_FILE);
     remove_path_if_exists(&user_data_dir)?;
     fs::create_dir_all(&user_data_dir)
-        .map_err(|e| format!("创建 Claude Desktop 登录 profile 失败: {}", e))?;
-    let helper_pid =
-        launch_platform_desktop_auth_helper(&user_data_dir, &status_file, &export_file, "auth")?;
+        .map_err(|e| format!("创建 Claude 登录 profile 失败: {}", e))?;
+    emit_desktop_login_progress(progress.as_ref(), "profile", Some(1.0), None, None);
+    let helper_pid = launch_platform_desktop_auth_helper_with_progress(
+        &user_data_dir,
+        &status_file,
+        &export_file,
+        "auth",
+        progress.as_ref(),
+    )?;
     let pending = PendingClaudeDesktopLoginState {
         login_id,
         user_data_dir,
@@ -3642,7 +5529,237 @@ pub fn cancel_desktop_login(login_id: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
+pub fn open_desktop_verification_window(account_id: &str) -> Result<(), String> {
+    let account = load_account(account_id).ok_or_else(|| "Claude 账号不存在".to_string())?;
+    if account.auth_mode != ClaudeAuthMode::DesktopOAuth {
+        return Err("只有 Claude 登录账号需要打开验证窗口。".to_string());
+    }
+    let profile_dir = account
+        .desktop_profile_dir
+        .as_deref()
+        .and_then(|value| normalize_non_empty(Some(value)))
+        .map(PathBuf::from)
+        .ok_or_else(|| "Claude 账号缺少 profile 快照".to_string())?;
+    ensure_desktop_profile_logged_in(&profile_dir)?;
+    let status_file = profile_dir.join("claude_desktop_verification_status.json");
+    let export_file = desktop_auth_export_path(&profile_dir);
+    let _ = remove_path_if_exists(&status_file);
+    let helper_pid = launch_platform_desktop_auth_helper_with_args(
+        &profile_dir,
+        &status_file,
+        &export_file,
+        "verify",
+        &[],
+    )?;
+    logger::log_info(&format!(
+        "[Claude Auth] verification helper 已启动: account_id={}, pid={}",
+        account_id, helper_pid
+    ));
+    Ok(())
+}
+
 fn parse_import_item(value: &Value) -> Result<ClaudeAccount, String> {
+    if is_desktop_oauth_json_import(value) {
+        return Err(
+            "Claude 普通登录态依赖本机 profile 快照，不支持 JSON 导入，请重新登录 Desktop 或改用 Claude Gateway。"
+                .to_string(),
+        );
+    }
+
+    if value
+        .get("auth_mode")
+        .or_else(|| value.get("authMode"))
+        .and_then(|item| item.as_str())
+        .map(|mode| {
+            mode.eq_ignore_ascii_case("desktop_gateway")
+                || mode.eq_ignore_ascii_case("desktopGateway")
+        })
+        .unwrap_or(false)
+    {
+        if let Some(api_key) = value
+            .get("api_key")
+            .or_else(|| value.get("apiKey"))
+            .or_else(|| value.get("gatewayApiKey"))
+            .and_then(|item| item.as_str())
+        {
+            let provider_value = value
+                .get("apiProvider")
+                .or_else(|| value.get("api_provider"))
+                .or_else(|| {
+                    value
+                        .get("claude_credentials_raw")
+                        .and_then(|item| item.get("apiProvider"))
+                })
+                .or_else(|| {
+                    value
+                        .get("claudeCredentialsRaw")
+                        .and_then(|item| item.get("apiProvider"))
+                });
+            let account_name = value
+                .get("email")
+                .or_else(|| value.get("accountName"))
+                .or_else(|| value.get("name"))
+                .and_then(|item| item.as_str());
+            let api_model_catalog = value
+                .get("api_model_catalog")
+                .or_else(|| value.get("apiModelCatalog"))
+                .or_else(|| provider_value.and_then(|provider| provider.get("modelCatalog")))
+                .and_then(|item| item.as_array())
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(|item| item.as_str().map(ToString::to_string))
+                        .collect::<Vec<_>>()
+                });
+            let desktop_gateway_models = value
+                .get("desktop_gateway_models")
+                .or_else(|| value.get("desktopGatewayModels"))
+                .or_else(|| value.get("inferenceModels"))
+                .or_else(|| provider_value.and_then(|provider| provider.get("manualModels")))
+                .and_then(|item| item.as_array())
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(|item| {
+                            item.as_str().map(ToString::to_string).or_else(|| {
+                                item.get("name")
+                                    .or_else(|| item.get("id"))
+                                    .and_then(|value| value.as_str())
+                                    .map(ToString::to_string)
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                });
+            let api_extra_env = value
+                .get("api_extra_env")
+                .or_else(|| value.get("apiExtraEnv"))
+                .or_else(|| provider_value.and_then(|provider| provider.get("extraEnv")))
+                .and_then(|item| item.as_object())
+                .map(|object| {
+                    object
+                        .iter()
+                        .filter_map(|(key, value)| {
+                            value.as_str().map(|value| (key.clone(), value.to_string()))
+                        })
+                        .collect::<BTreeMap<_, _>>()
+                });
+            let desktop_gateway_connection_mode = value
+                .get("desktop_gateway_connection_mode")
+                .or_else(|| value.get("desktopGatewayConnectionMode"))
+                .or_else(|| value.get("gatewayConnectionMode"))
+                .or_else(|| provider_value.and_then(|provider| provider.get("connectionMode")))
+                .and_then(|item| item.as_str());
+            let desktop_gateway_upstream_models = value
+                .get("desktop_gateway_upstream_models")
+                .or_else(|| value.get("desktopGatewayUpstreamModels"))
+                .or_else(|| value.get("gatewayUpstreamModels"))
+                .or_else(|| provider_value.and_then(|provider| provider.get("upstreamModels")))
+                .and_then(|item| item.as_array())
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(|item| item.as_str().map(ToString::to_string))
+                        .collect::<Vec<_>>()
+                });
+            let desktop_gateway_model_mappings = value
+                .get("desktop_gateway_model_mappings")
+                .or_else(|| value.get("desktopGatewayModelMappings"))
+                .or_else(|| value.get("gatewayModelMappings"))
+                .or_else(|| provider_value.and_then(|provider| provider.get("modelMappings")))
+                .or_else(|| value.get("inferenceModels"))
+                .and_then(|item| item.as_array())
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(|item| {
+                            Some(ClaudeDesktopGatewayModelMapping {
+                                desktop_model: item
+                                    .get("desktop_model")
+                                    .or_else(|| item.get("desktopModel"))
+                                    .or_else(|| item.get("name"))
+                                    .and_then(Value::as_str)?
+                                    .to_string(),
+                                upstream_model: item
+                                    .get("upstream_model")
+                                    .or_else(|| item.get("upstreamModel"))
+                                    .or_else(|| item.get("target"))
+                                    .or_else(|| item.get("name"))
+                                    .or_else(|| item.get("id"))
+                                    .and_then(Value::as_str)?
+                                    .to_string(),
+                                label_override: item
+                                    .get("label_override")
+                                    .or_else(|| item.get("labelOverride"))
+                                    .and_then(Value::as_str)
+                                    .and_then(|value| normalize_non_empty(Some(value))),
+                                supports_1m: item
+                                    .get("supports_1m")
+                                    .or_else(|| item.get("supports1m"))
+                                    .and_then(Value::as_bool)
+                                    .filter(|value| *value),
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                });
+            return import_desktop_gateway(
+                api_key,
+                account_name,
+                ClaudeApiKeyProviderConfig {
+                    api_base_url: value
+                        .get("api_base_url")
+                        .or_else(|| value.get("apiBaseUrl"))
+                        .or_else(|| value.get("inferenceGatewayBaseUrl"))
+                        .or_else(|| provider_value.and_then(|provider| provider.get("baseUrl")))
+                        .and_then(|item| item.as_str())
+                        .map(ToString::to_string),
+                    api_provider_id: value
+                        .get("api_provider_id")
+                        .or_else(|| value.get("apiProviderId"))
+                        .or_else(|| provider_value.and_then(|provider| provider.get("id")))
+                        .and_then(|item| item.as_str())
+                        .map(ToString::to_string),
+                    api_provider_name: value
+                        .get("api_provider_name")
+                        .or_else(|| value.get("apiProviderName"))
+                        .or_else(|| provider_value.and_then(|provider| provider.get("name")))
+                        .and_then(|item| item.as_str())
+                        .map(ToString::to_string),
+                    api_provider_source_tag: value
+                        .get("api_provider_source_tag")
+                        .or_else(|| value.get("apiProviderSourceTag"))
+                        .or_else(|| provider_value.and_then(|provider| provider.get("sourceTag")))
+                        .and_then(|item| item.as_str())
+                        .map(ToString::to_string),
+                    api_provider_website: value
+                        .get("api_provider_website")
+                        .or_else(|| value.get("apiProviderWebsite"))
+                        .or_else(|| provider_value.and_then(|provider| provider.get("website")))
+                        .and_then(|item| item.as_str())
+                        .map(ToString::to_string),
+                    api_provider_api_key_url: value
+                        .get("api_provider_api_key_url")
+                        .or_else(|| value.get("apiProviderApiKeyUrl"))
+                        .or_else(|| provider_value.and_then(|provider| provider.get("apiKeyUrl")))
+                        .and_then(|item| item.as_str())
+                        .map(ToString::to_string),
+                    api_key_field: None,
+                    api_model_catalog,
+                    api_extra_env,
+                },
+                value
+                    .get("desktop_gateway_auth_scheme")
+                    .or_else(|| value.get("desktopGatewayAuthScheme"))
+                    .or_else(|| value.get("inferenceGatewayAuthScheme"))
+                    .or_else(|| provider_value.and_then(|provider| provider.get("authScheme")))
+                    .and_then(|item| item.as_str()),
+                desktop_gateway_models,
+                desktop_gateway_connection_mode,
+                desktop_gateway_upstream_models,
+                desktop_gateway_model_mappings,
+            );
+        }
+    }
+
     if value
         .get("auth_mode")
         .or_else(|| value.get("authMode"))
@@ -3784,6 +5901,49 @@ fn parse_import_item(value: &Value) -> Result<ClaudeAccount, String> {
             }
         });
     upsert_account_from_snapshots(credentials_raw, config_raw)
+}
+
+fn is_desktop_oauth_mode_value(mode: &str) -> bool {
+    mode.eq_ignore_ascii_case("desktop_oauth")
+        || mode.eq_ignore_ascii_case("desktop_o_auth")
+        || mode.eq_ignore_ascii_case("desktopOAuth")
+}
+
+fn is_desktop_oauth_json_import(value: &Value) -> bool {
+    if value
+        .get("auth_mode")
+        .or_else(|| value.get("authMode"))
+        .and_then(|item| item.as_str())
+        .map(is_desktop_oauth_mode_value)
+        .unwrap_or(false)
+    {
+        return true;
+    }
+
+    if value.get("desktop_profile_dir").is_some()
+        || value.get("desktopProfileDir").is_some()
+        || value.get("desktop_profile_imported_at").is_some()
+        || value.get("desktopProfileImportedAt").is_some()
+    {
+        return true;
+    }
+
+    if value
+        .get("claude_credentials_raw")
+        .or_else(|| value.get("claudeCredentialsRaw"))
+        .and_then(|item| item.get("authMode"))
+        .and_then(|item| item.as_str())
+        .map(is_desktop_oauth_mode_value)
+        .unwrap_or(false)
+    {
+        return true;
+    }
+
+    value
+        .get("claude_config_raw")
+        .or_else(|| value.get("claudeConfigRaw"))
+        .and_then(|item| item.get("desktopProfile"))
+        .is_some()
 }
 
 pub fn import_from_json(json_content: &str) -> Result<Vec<ClaudeAccount>, String> {
@@ -4373,12 +6533,25 @@ fn is_desktop_plan_placeholder(value: &str) -> bool {
 }
 
 fn normalize_desktop_usage_percentage(value: f64) -> i32 {
-    let scaled = if value > 0.0 && value <= 1.0 {
+    let scaled = if value > 0.0 && value < 1.0 {
         value * 100.0
     } else {
         value
     };
     clamp_percentage(Some(scaled))
+}
+
+fn quota_matches(left: &ClaudeQuota, right: &ClaudeQuota) -> bool {
+    left.five_hour_percentage == right.five_hour_percentage
+        && left.five_hour_reset_time == right.five_hour_reset_time
+        && left.seven_day_percentage == right.seven_day_percentage
+        && left.seven_day_reset_time == right.seven_day_reset_time
+        && left.seven_day_sonnet_percentage == right.seven_day_sonnet_percentage
+        && left.seven_day_sonnet_reset_time == right.seven_day_sonnet_reset_time
+        && left.extra_usage_percentage == right.extra_usage_percentage
+        && left.extra_usage_reset_time == right.extra_usage_reset_time
+        && left.extra_usage_used_cents == right.extra_usage_used_cents
+        && left.extra_usage_limit_cents == right.extra_usage_limit_cents
 }
 
 // ============================================================================
@@ -4873,6 +7046,27 @@ fn desktop_web_usage_to_quota(profile: &Value) -> Option<ClaudeQuota> {
     })
 }
 
+fn normalize_cached_desktop_quota_from_raw(account: &mut ClaudeAccount) -> bool {
+    if account.auth_mode != ClaudeAuthMode::DesktopOAuth {
+        return false;
+    }
+    let Some(raw) = account.claude_usage_raw.as_ref() else {
+        return false;
+    };
+    let Some(quota) = desktop_web_usage_to_quota(raw) else {
+        return false;
+    };
+    let changed = account
+        .quota
+        .as_ref()
+        .map(|current| !quota_matches(current, &quota))
+        .unwrap_or(true);
+    if changed {
+        account.quota = Some(quota);
+    }
+    changed
+}
+
 fn desktop_web_profile_summary(profile: &Value) -> Value {
     let email = first_string_path_candidates(
         Some(profile),
@@ -5101,10 +7295,7 @@ fn desktop_web_profile_error_message(profile: &Value) -> Option<String> {
         .values()
         .filter_map(|value| normalize_non_empty(value.as_str()))
         .next()?;
-    if first_error.contains("HTTP 403")
-        || first_error.contains("Just a moment")
-        || first_error.to_ascii_lowercase().contains("cloudflare")
-    {
+    if desktop_error_is_cloudflare_challenge(&first_error) {
         return Some(
             "Claude Web 接口被 Cloudflare 校验拦截，暂时无法读取账号资料、订阅或额度；切号不受影响。"
                 .to_string(),
@@ -5123,19 +7314,16 @@ fn desktop_web_usage_error_message(profile: &Value) -> Option<String> {
         .and_then(|errors| errors.get("organizationUsage"))
         .and_then(|value| normalize_non_empty(value.as_str()))?;
     if error.contains("missing lastActiveOrg") {
-        return Some("Claude Desktop 账号缺少组织信息，暂时无法刷新额度。".to_string());
+        return Some("Claude 账号缺少组织信息，暂时无法刷新额度。".to_string());
     }
-    if error.contains("HTTP 403")
-        || error.contains("Just a moment")
-        || error.to_ascii_lowercase().contains("cloudflare")
-    {
+    if desktop_error_is_cloudflare_challenge(&error) {
         return Some(
             "Claude Web usage 接口被 Cloudflare 校验拦截，暂时无法刷新额度；已保留旧缓存。"
                 .to_string(),
         );
     }
     Some(format!(
-        "Claude Desktop 额度刷新失败: {}",
+        "Claude 额度刷新失败: {}",
         shorten_profile_error(&error)
     ))
 }
@@ -5152,13 +7340,13 @@ fn desktop_account_has_real_profile_data(account: &ClaudeAccount) -> bool {
             .plan_type
             .as_deref()
             .and_then(|value| normalize_non_empty(Some(value)))
-            .map(|value| !value.eq_ignore_ascii_case("Claude Desktop"))
+            .map(|value| !value.eq_ignore_ascii_case("Claude"))
             .unwrap_or(false)
         || account
             .organization_name
             .as_deref()
             .and_then(|value| normalize_non_empty(Some(value)))
-            .map(|value| !value.eq_ignore_ascii_case("Claude Desktop"))
+            .map(|value| !value.eq_ignore_ascii_case("Claude"))
             .unwrap_or(false)
 }
 
@@ -5188,7 +7376,7 @@ fn apply_desktop_web_profile(account: &mut ClaudeAccount, profile: &Value) -> bo
             .and_then(|v| v.as_str())
             .map(|s| s.to_string());
         logger::log_warn(&format!(
-            "[Claude Desktop] organizationUsage 未识别: account_id={}, usage_present={}, usage_keys={:?}, usage_error={:?}",
+            "[Claude] organizationUsage 未识别: account_id={}, usage_present={}, usage_keys={:?}, usage_error={:?}",
             account.id,
             usage_node.is_some(),
             usage_keys,
@@ -5255,6 +7443,7 @@ pub fn export_accounts(account_ids: &[String]) -> Result<String, String> {
     let accounts: Vec<ClaudeAccount> = account_ids
         .iter()
         .filter_map(|id| load_account_file(id))
+        .filter(|account| account.auth_mode != ClaudeAuthMode::DesktopOAuth)
         .collect();
     serde_json::to_string_pretty(&accounts).map_err(|e| format!("序列化导出 JSON 失败: {}", e))
 }
@@ -5487,16 +7676,22 @@ fn inject_api_key_to_claude_code_settings(
 }
 
 #[cfg(target_os = "macos")]
-fn claude_code_keychain_service_name() -> String {
-    let hash_suffix = std::env::var("CLAUDE_CONFIG_DIR")
+fn claude_code_keychain_service_name(config_dir: &Path) -> String {
+    let env_config_dir = std::env::var("CLAUDE_CONFIG_DIR")
         .ok()
-        .and_then(|value| normalize_non_empty(Some(&value)))
-        .map(|value| {
-            let digest = Sha256::digest(value.as_bytes());
-            let hex = hex_encode(&digest);
-            format!("-{}", &hex[..8])
-        })
-        .unwrap_or_default();
+        .and_then(|value| normalize_non_empty(Some(&value)));
+    let default_unscoped_dir = env_config_dir.is_none()
+        && dirs::home_dir()
+            .map(|home| home.join(".claude") == config_dir)
+            .unwrap_or(false);
+    let hash_suffix = if default_unscoped_dir {
+        String::new()
+    } else {
+        let value = config_dir.to_string_lossy();
+        let digest = Sha256::digest(value.as_bytes());
+        let hex = hex_encode(&digest);
+        format!("-{}", &hex[..8])
+    };
     format!(
         "{}{}{}",
         CLAUDE_CODE_KEYCHAIN_SERVICE_PREFIX, CLAUDE_CODE_KEYCHAIN_CREDENTIALS_SUFFIX, hash_suffix
@@ -5517,8 +7712,8 @@ fn claude_code_keychain_account_name() -> String {
 }
 
 #[cfg(target_os = "macos")]
-fn read_claude_code_keychain_credentials() -> Option<Value> {
-    let service = claude_code_keychain_service_name();
+fn read_claude_code_keychain_credentials(config_dir: &Path) -> Option<Value> {
+    let service = claude_code_keychain_service_name(config_dir);
     let account = claude_code_keychain_account_name();
     let output = std::process::Command::new("security")
         .args([
@@ -5539,8 +7734,11 @@ fn read_claude_code_keychain_credentials() -> Option<Value> {
 }
 
 #[cfg(target_os = "macos")]
-fn write_claude_code_keychain_credentials(credentials: &Value) -> Result<(), String> {
-    let service = claude_code_keychain_service_name();
+fn write_claude_code_keychain_credentials(
+    config_dir: &Path,
+    credentials: &Value,
+) -> Result<(), String> {
+    let service = claude_code_keychain_service_name(config_dir);
     let account = claude_code_keychain_account_name();
     let content = serde_json::to_string(credentials)
         .map_err(|e| format!("序列化 Claude Code Keychain credentials 失败: {}", e))?;
@@ -5574,8 +7772,8 @@ fn write_claude_code_keychain_credentials(credentials: &Value) -> Result<(), Str
 }
 
 #[cfg(target_os = "macos")]
-fn delete_claude_code_keychain_credentials() {
-    let service = claude_code_keychain_service_name();
+fn delete_claude_code_keychain_credentials(config_dir: &Path) {
+    let service = claude_code_keychain_service_name(config_dir);
     let account = claude_code_keychain_account_name();
     let _ = std::process::Command::new("security")
         .args([
@@ -5596,7 +7794,7 @@ fn read_plaintext_claude_code_credentials(config_dir: &Path) -> Option<Value> {
 
 fn read_claude_code_credentials(config_dir: &Path) -> Value {
     #[cfg(target_os = "macos")]
-    if let Some(value) = read_claude_code_keychain_credentials() {
+    if let Some(value) = read_claude_code_keychain_credentials(config_dir) {
         return value;
     }
     read_plaintext_claude_code_credentials(config_dir).unwrap_or_else(|| json!({}))
@@ -5612,7 +7810,7 @@ fn write_plaintext_claude_code_credentials(
 fn write_claude_code_credentials(config_dir: &Path, credentials: &Value) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        match write_claude_code_keychain_credentials(credentials) {
+        match write_claude_code_keychain_credentials(config_dir, credentials) {
             Ok(()) => {
                 let _ = remove_path_if_exists(&get_claude_code_credentials_path(config_dir));
                 return Ok(());
@@ -5623,7 +7821,7 @@ fn write_claude_code_credentials(config_dir: &Path, credentials: &Value) -> Resu
                     error
                 ));
                 write_plaintext_claude_code_credentials(config_dir, credentials)?;
-                delete_claude_code_keychain_credentials();
+                delete_claude_code_keychain_credentials(config_dir);
                 return Ok(());
             }
         }
@@ -5687,27 +7885,42 @@ fn inject_oauth_account_to_claude_code(
 
 pub fn inject_to_claude_config(account_id: &str, config_dir: Option<&Path>) -> Result<(), String> {
     let account = load_account(account_id).ok_or_else(|| "Claude 账号不存在".to_string())?;
+    if account.auth_mode == ClaudeAuthMode::DesktopGateway {
+        if let Some(target_dir) = config_dir {
+            restore_desktop_gateway_account_to_profile(account_id, target_dir, false)?;
+            return Ok(());
+        }
+        quit_claude_desktop_for_profile_write()?;
+        write_default_desktop_gateway_profile(&account)?;
+        crate::modules::claude_instance::ensure_claude_launch_path_configured()?;
+        launch_default_claude_desktop()?;
+
+        let mut updated = account.clone();
+        updated.last_used = now_ts_ms();
+        save_account_and_index(updated)?;
+        return Ok(());
+    }
     if account.auth_mode == ClaudeAuthMode::DesktopOAuth {
         if config_dir.is_some() {
-            return Err(
-                "Claude Desktop 登录态不能写入旧配置目录，请使用 Claude Desktop 实例。".to_string(),
-            );
+            return Err("Claude 登录态不能写入旧配置目录，请使用 Claude 实例。".to_string());
         }
         let snapshot_dir = account
             .desktop_profile_dir
             .as_deref()
             .and_then(|value| normalize_non_empty(Some(value)))
             .map(PathBuf::from)
-            .ok_or_else(|| "Claude Desktop 账号缺少 profile 快照".to_string())?;
+            .ok_or_else(|| "Claude 账号缺少 profile 快照".to_string())?;
         let target_dir = get_default_claude_desktop_user_data_dir()?;
         quit_claude_desktop_for_profile_write()?;
         let _backup_dir = backup_current_desktop_profile(&target_dir)?;
+        restore_default_desktop_gateway_official_config()?;
         restore_desktop_profile_snapshot(&snapshot_dir, &target_dir)?;
+        restore_default_desktop_gateway_official_config()?;
 
         let mut updated = account.clone();
         updated.last_used = now_ts_ms();
         save_account_and_index(updated)?;
-        launch_default_claude_desktop();
+        launch_default_claude_desktop()?;
         return Ok(());
     }
     if account.auth_mode == ClaudeAuthMode::ApiKey {
@@ -5768,8 +7981,26 @@ pub fn remove_accounts(account_ids: &[String]) -> Result<(), String> {
                     if snapshot_path.exists() {
                         fs::remove_dir_all(&snapshot_path).map_err(|e| {
                             format!(
-                                "删除 Claude Desktop 快照失败: path={}, error={}",
+                                "删除 Claude 快照失败: path={}, error={}",
                                 snapshot_path.display(),
+                                e
+                            )
+                        })?;
+                    }
+                }
+            }
+            if account.auth_mode == ClaudeAuthMode::DesktopGateway {
+                if let Some(profile_dir) = account
+                    .desktop_gateway_profile_dir
+                    .as_deref()
+                    .and_then(|value| normalize_non_empty(Some(value)))
+                {
+                    let profile_path = PathBuf::from(profile_dir);
+                    if profile_path.exists() {
+                        fs::remove_dir_all(&profile_path).map_err(|e| {
+                            format!(
+                                "删除 Claude Gateway profile 失败: path={}, error={}",
+                                profile_path.display(),
                                 e
                             )
                         })?;
@@ -5788,7 +8019,7 @@ pub fn remove_accounts(account_ids: &[String]) -> Result<(), String> {
         .accounts
         .retain(|item| !account_ids.iter().any(|id| id == &item.id));
     save_index(&index)?;
-    for platform in ["claude", "claude_cli"] {
+    for platform in ["claude_desktop_account", "claude_code_account"] {
         let _ = crate::modules::provider_current_state::resolve_existing_current_account_id(
             platform,
             index.accounts.iter().map(|item| item.id.as_str()),
@@ -5992,27 +8223,73 @@ async fn request_usage(access_token: &str) -> Result<Value, String> {
 
 pub async fn refresh_account_quota(account_id: &str) -> Result<ClaudeAccount, String> {
     let mut account = load_account(account_id).ok_or_else(|| "Claude 账号不存在".to_string())?;
-    if account.auth_mode == ClaudeAuthMode::ApiKey {
+    if matches!(
+        account.auth_mode,
+        ClaudeAuthMode::ApiKey | ClaudeAuthMode::DesktopGateway
+    ) {
         account.quota = None;
         account.quota_error = Some(ClaudeQuotaErrorInfo {
             code: Some("unsupported_auth_mode".to_string()),
-            message:
+            message: if account.auth_mode == ClaudeAuthMode::DesktopGateway {
+                "Claude Gateway 账号不支持 Claude 订阅配额刷新，请在供应商后台查看用量。"
+                    .to_string()
+            } else {
                 "Claude API Key 账号不支持 Claude 订阅配额刷新，请在 Anthropic Console 查看用量。"
-                    .to_string(),
+                    .to_string()
+            },
             timestamp: now_ts(),
         });
         account.usage_updated_at = Some(now_ts_ms());
         return save_account_and_index(account);
     }
     if account.auth_mode == ClaudeAuthMode::DesktopOAuth {
-        let snapshot_dir = account
-            .desktop_profile_dir
-            .as_deref()
-            .and_then(|value| normalize_non_empty(Some(value)))
-            .map(PathBuf::from)
-            .ok_or_else(|| "Claude Desktop 账号缺少 profile 快照".to_string())?;
+        let snapshot_dir = resolve_valid_desktop_profile_dir(&mut account)?;
         let local_profile_applied = apply_desktop_local_profile(&mut account, &snapshot_dir);
-        match probe_desktop_web_profile(&snapshot_dir) {
+        let web_profile_result = match fetch_desktop_web_profile_silent(&snapshot_dir).await {
+            Ok(web_profile) if desktop_web_profile_has_cloudflare_challenge(&web_profile) => {
+                Ok(web_profile)
+            }
+            Ok(web_profile) if desktop_web_profile_needs_hidden_probe(&web_profile) => {
+                match probe_desktop_web_profile_hidden_with_cooldown(account_id, &snapshot_dir)
+                    .await
+                {
+                    Ok(probed_profile) => {
+                        logger::log_info(&format!(
+                            "[Claude] 静默刷新存在非 CF 错误，已通过隐藏 Electron probe 更新资料: account_id={}",
+                            account_id
+                        ));
+                        Ok(probed_profile)
+                    }
+                    Err(error) => {
+                        logger::log_warn(&format!(
+                            "[Claude] 隐藏 Electron probe 失败，保留静默刷新结果: account_id={}, error={}",
+                            account_id, error
+                        ));
+                        Ok(web_profile)
+                    }
+                }
+            }
+            Ok(web_profile) => Ok(web_profile),
+            Err(error) if desktop_error_is_cloudflare_challenge(&error) => Err(error),
+            Err(error) => {
+                match probe_desktop_web_profile_hidden_with_cooldown(account_id, &snapshot_dir)
+                    .await
+                {
+                    Ok(probed_profile) => {
+                        logger::log_info(&format!(
+                            "[Claude] 静默刷新失败，已通过隐藏 Electron probe 更新资料: account_id={}",
+                            account_id
+                        ));
+                        Ok(probed_profile)
+                    }
+                    Err(fallback_error) => Err(format!(
+                        "{}；隐藏 Electron Cookie 刷新也失败: {}",
+                        error, fallback_error
+                    )),
+                }
+            }
+        };
+        match web_profile_result {
             Ok(web_profile) => {
                 let web_quota_available = desktop_web_usage_to_quota(&web_profile).is_some();
                 let usage_error = desktop_web_usage_error_message(&web_profile);
@@ -6037,7 +8314,7 @@ pub async fn refresh_account_quota(account_id: &str) -> Result<ClaudeAccount, St
                 } else {
                     let message =
                         desktop_web_profile_error_message(&web_profile).unwrap_or_else(|| {
-                            "Claude Desktop 资料接口未返回邮箱、头像或套餐字段。".to_string()
+                            "Claude 资料接口未返回邮箱、头像或套餐字段。".to_string()
                         });
                     account.quota_error = Some(ClaudeQuotaErrorInfo {
                         code: Some("desktop_profile_failed".to_string()),
@@ -6049,10 +8326,10 @@ pub async fn refresh_account_quota(account_id: &str) -> Result<ClaudeAccount, St
             }
             Err(error) => {
                 logger::log_warn(&format!(
-                    "[Claude Desktop] 刷新账号资料失败: account_id={}, error={}",
+                    "[Claude] 刷新账号资料失败: account_id={}, error={}",
                     account_id, error
                 ));
-                let message = format!("Claude Desktop 资料刷新失败: {}", error);
+                let message = format!("Claude 资料刷新失败: {}", error);
                 if local_profile_applied || desktop_account_has_real_profile_data(&account) {
                     account.quota_error = Some(ClaudeQuotaErrorInfo {
                         code: Some("desktop_usage_refresh_failed".to_string()),
@@ -6239,6 +8516,30 @@ mod tests {
     }
 
     #[test]
+    fn rejects_desktop_oauth_json_import() {
+        let error = parse_import_item(&serde_json::json!({
+            "id": "claude_desktop_alice",
+            "email": "alice@testmail.dev",
+            "auth_mode": "desktop_oauth",
+            "desktop_profile_dir": "/tmp/claude-desktop-snapshot",
+            "claude_credentials_raw": {
+                "authMode": "desktop_oauth",
+                "profileSnapshot": true
+            },
+            "claude_config_raw": {
+                "desktopProfile": {
+                    "snapshotDir": "/tmp/claude-desktop-snapshot"
+                }
+            },
+            "created_at": 10,
+            "last_used": 20
+        }))
+        .expect_err("desktop oauth account JSON should be rejected");
+
+        assert!(error.contains("不支持 JSON 导入"));
+    }
+
+    #[test]
     fn derives_oauth_plan_from_subscription_type_before_billing_source() {
         let credentials = serde_json::json!({
             "claudeAiOauth": {
@@ -6381,6 +8682,28 @@ mod tests {
     }
 
     #[test]
+    fn desktop_usage_percentage_one_is_one_percent() {
+        let profile = serde_json::json!({
+            "endpoints": {
+                "organizationUsage": {
+                    "five_hour": {
+                        "utilization": 1,
+                        "resets_at": "2026-06-17T19:20:00Z"
+                    },
+                    "sevenDay": {
+                        "utilization": 0.01,
+                        "resetsAt": 1781366400
+                    }
+                }
+            }
+        });
+
+        let quota = desktop_web_usage_to_quota(&profile).expect("usage should produce quota");
+        assert_eq!(quota.five_hour_percentage, 1);
+        assert_eq!(quota.seven_day_percentage, 1);
+    }
+
+    #[test]
     fn maps_default_claude_rate_limit_tier_to_free_plan() {
         let profile = serde_json::json!({
             "endpoints": {
@@ -6406,6 +8729,25 @@ mod tests {
         assert_eq!(
             read_string_path(&summary, &["rawPlan"]).as_deref(),
             Some("default_claude_ai")
+        );
+    }
+
+    #[test]
+    fn extracts_desktop_profile_snapshot_id_from_legacy_paths() {
+        let snapshot_id = "claude_desktop_0b1d3d4df02c2376d62a623bb8c67332";
+        assert_eq!(
+            desktop_profile_snapshot_id_from_path(Path::new(
+                r"C:\Users\Lenovo\.antigravity_cockpit\claude_desktop_profiles\claude_desktop_0b1d3d4df02c2376d62a623bb8c67332"
+            ))
+            .as_deref(),
+            Some(snapshot_id)
+        );
+        assert_eq!(
+            desktop_profile_snapshot_id_from_path(Path::new(
+                r"C:\Users\Lenovo.antigravity_cockpit\claude_desktop_profiles\claude_desktop_0b1d3d4df02c2376d62a623bb8c67332"
+            ))
+            .as_deref(),
+            Some(snapshot_id)
         );
     }
 
@@ -6465,6 +8807,14 @@ mod tests {
             api_key_field: None,
             api_model_catalog: None,
             api_extra_env: None,
+            desktop_gateway_auth_scheme: None,
+            desktop_gateway_credential_kind: None,
+            desktop_gateway_config_id: None,
+            desktop_gateway_profile_dir: None,
+            desktop_gateway_models: None,
+            desktop_gateway_connection_mode: None,
+            desktop_gateway_upstream_models: None,
+            desktop_gateway_model_mappings: None,
             desktop_profile_dir: snapshot_dir.map(ToString::to_string),
             desktop_profile_imported_at: Some(last_used),
             claude_credentials_raw: None,
@@ -6481,14 +8831,14 @@ mod tests {
     fn merges_same_desktop_identity_without_touching_non_desktop_accounts() {
         let mut base = test_desktop_account(
             "claude_desktop_old",
-            "Claude Desktop",
+            "Claude",
             Some("B55DE31D-DA47-4433-9A73-BBBA05AFFEEB"),
             Some("/tmp/old-snapshot"),
             10,
             20,
         );
         base.tags = Some(vec!["work".to_string()]);
-        base.plan_type = Some("Claude Desktop".to_string());
+        base.plan_type = Some("Claude".to_string());
 
         let mut incoming = test_desktop_account(
             "claude_desktop_new",

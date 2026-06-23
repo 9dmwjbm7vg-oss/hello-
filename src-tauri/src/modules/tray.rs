@@ -163,7 +163,6 @@ pub(crate) enum PlatformId {
     Antigravity,
     Codex,
     Claude,
-    ClaudeCli,
     Zed,
     GitHubCopilot,
     Windsurf,
@@ -178,12 +177,11 @@ pub(crate) enum PlatformId {
 }
 
 impl PlatformId {
-    pub(crate) fn default_order() -> [Self; 15] {
+    pub(crate) fn default_order() -> [Self; 14] {
         [
-            Self::Antigravity,
-            Self::Codex,
             Self::Claude,
-            Self::ClaudeCli,
+            Self::Codex,
+            Self::Antigravity,
             Self::Zed,
             Self::GitHubCopilot,
             Self::Windsurf,
@@ -202,8 +200,7 @@ impl PlatformId {
         match value {
             crate::modules::tray_layout::PLATFORM_ANTIGRAVITY => Some(Self::Antigravity),
             crate::modules::tray_layout::PLATFORM_CODEX => Some(Self::Codex),
-            crate::modules::tray_layout::PLATFORM_CLAUDE => Some(Self::Claude),
-            crate::modules::tray_layout::PLATFORM_CLAUDE_CLI => Some(Self::ClaudeCli),
+            crate::modules::tray_layout::PLATFORM_CLAUDE_MANAGER => Some(Self::Claude),
             crate::modules::tray_layout::PLATFORM_ZED => Some(Self::Zed),
             crate::modules::tray_layout::PLATFORM_GITHUB_COPILOT => Some(Self::GitHubCopilot),
             crate::modules::tray_layout::PLATFORM_WINDSURF => Some(Self::Windsurf),
@@ -223,8 +220,7 @@ impl PlatformId {
         match self {
             Self::Antigravity => crate::modules::tray_layout::PLATFORM_ANTIGRAVITY,
             Self::Codex => crate::modules::tray_layout::PLATFORM_CODEX,
-            Self::Claude => crate::modules::tray_layout::PLATFORM_CLAUDE,
-            Self::ClaudeCli => crate::modules::tray_layout::PLATFORM_CLAUDE_CLI,
+            Self::Claude => crate::modules::tray_layout::PLATFORM_CLAUDE_MANAGER,
             Self::Zed => crate::modules::tray_layout::PLATFORM_ZED,
             Self::GitHubCopilot => crate::modules::tray_layout::PLATFORM_GITHUB_COPILOT,
             Self::Windsurf => crate::modules::tray_layout::PLATFORM_WINDSURF,
@@ -243,8 +239,7 @@ impl PlatformId {
         match self {
             Self::Antigravity => "Antigravity IDE",
             Self::Codex => "Codex",
-            Self::Claude => "Claude Desktop",
-            Self::ClaudeCli => "Claude CLI",
+            Self::Claude => "Claude",
             Self::Zed => "Zed",
             Self::GitHubCopilot => "GitHub Copilot",
             Self::Windsurf => "Windsurf",
@@ -264,7 +259,6 @@ impl PlatformId {
             Self::Antigravity => "overview",
             Self::Codex => "codex",
             Self::Claude => "claude",
-            Self::ClaudeCli => "claude-cli",
             Self::Zed => "zed",
             Self::GitHubCopilot => "github-copilot",
             Self::Windsurf => "windsurf",
@@ -789,7 +783,6 @@ fn get_account_display_info(platform: PlatformId, lang: &str) -> AccountDisplayI
         PlatformId::Antigravity => build_antigravity_display_info(lang),
         PlatformId::Codex => build_codex_display_info(lang),
         PlatformId::Claude => build_claude_display_info(lang, true),
-        PlatformId::ClaudeCli => build_claude_display_info(lang, false),
         PlatformId::Zed => build_zed_display_info(lang),
         PlatformId::GitHubCopilot => build_github_copilot_display_info(lang),
         PlatformId::Windsurf => build_windsurf_display_info(lang),
@@ -1034,6 +1027,7 @@ fn is_claude_desktop_account(account: &crate::models::claude::ClaudeAccount) -> 
     matches!(
         account.auth_mode,
         crate::models::claude::ClaudeAuthMode::DesktopOAuth
+            | crate::models::claude::ClaudeAuthMode::DesktopGateway
     )
 }
 
@@ -1043,7 +1037,11 @@ fn build_claude_display_info(lang: &str, desktop: bool) -> AccountDisplayInfo {
         .into_iter()
         .filter(|account| is_claude_desktop_account(account) == desktop)
         .collect::<Vec<_>>();
-    let current_platform = if desktop { "claude" } else { "claude_cli" };
+    let current_platform = if desktop {
+        "claude_desktop_account"
+    } else {
+        "claude_code_account"
+    };
     let Some(account) = crate::modules::claude_account::resolve_current_account_for_platform(
         current_platform,
         &accounts,
@@ -2854,16 +2852,35 @@ fn get_quota_snapshot<'a>(
     key: &str,
 ) -> Option<&'a serde_json::Map<String, serde_json::Value>> {
     let snapshots = quota_snapshots.and_then(|value| value.as_object())?;
-    let primary = snapshots.get(key).and_then(|snapshot| snapshot.as_object());
-    if primary.is_some() {
-        return primary;
-    }
-    if key == "premium_interactions" {
+    if matches!(key, "premium_models" | "premium_interactions") {
         return snapshots
             .get("premium_models")
+            .or_else(|| snapshots.get("premium_interactions"))
             .and_then(|snapshot| snapshot.as_object());
     }
-    None
+    snapshots.get(key).and_then(|snapshot| snapshot.as_object())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn snapshot_without_displayable_quota(
+    snapshot: Option<&serde_json::Map<String, serde_json::Value>>,
+) -> bool {
+    let Some(data) = snapshot else {
+        return false;
+    };
+    if data.get("unlimited").and_then(|value| value.as_bool()) == Some(true) {
+        return false;
+    }
+
+    let entitlement = data.get("entitlement").and_then(parse_json_number);
+    if entitlement.map(|value| value < 0.0).unwrap_or(false) {
+        return false;
+    }
+    if let Some(value) = entitlement {
+        return value <= 0.0;
+    }
+
+    data.get("has_quota").and_then(|value| value.as_bool()) == Some(false)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -2880,6 +2897,10 @@ fn entitlement_from_snapshot(
 fn remaining_from_snapshot(
     snapshot: Option<&serde_json::Map<String, serde_json::Value>>,
 ) -> Option<f64> {
+    if snapshot_without_displayable_quota(snapshot) {
+        return None;
+    }
+
     if let Some(remaining) = snapshot
         .and_then(|data| data.get("remaining"))
         .and_then(parse_json_number)
@@ -2926,6 +2947,9 @@ fn used_percent_from_snapshot(
         == Some(true)
     {
         return Some(0);
+    }
+    if snapshot_without_displayable_quota(snapshot) {
+        return None;
     }
 
     let entitlement = snapshot

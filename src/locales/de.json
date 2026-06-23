@@ -597,6 +597,8 @@
       "closeBehaviorAsk": "Jedes Mal fragen",
       "closeBehaviorMinimize": "In den Tray minimieren",
       "closeBehaviorQuit": "Anwendung beenden",
+      "startupMinimized": "Minimiert starten",
+      "startupMinimizedDesc": "Das Hauptfenster nach dem App-Start automatisch minimieren; Wiederherstellung über Dock, Taskleiste oder Tray",
       "minimizeBehavior": "Verhalten beim Minimieren des Fensters (nur macOS)",
       "minimizeBehaviorDesc": "Wählen Sie, ob ein minimiertes Fenster im Dock und in der Menüleiste bleibt oder nur in der Menüleiste",
       "minimizeBehaviorDockAndTray": "Dock + Menüleiste (empfohlen)",
@@ -780,9 +782,11 @@
       "codexAppSpeedLaunch": "Codex neu starten",
       "codexAppSpeedSaveFailed": "Codex-Geschwindigkeit konnte nicht gespeichert werden: {{error}}",
       "codexAppSpeedLaunchFailed": "Codex konnte nicht neu gestartet werden: {{error}}",
-      "claudeSettingsTitle": "Claude Desktop-Einstellungen",
-      "claudeAutoRefresh": "Claude Desktop-Kontingent automatisch aktualisieren",
-      "claudeAutoRefreshDesc": "Aktualisiert den Kontingent-Cache für Claude Desktop-Konten automatisch im Hintergrund."
+      "claudeSettingsTitle": "Claude-Einstellungen",
+      "claudeAutoRefresh": "Claude-Kontingent automatisch aktualisieren",
+      "claudeAutoRefreshDesc": "Aktualisiert den Kontingent-Cache für Claude-Konten automatisch im Hintergrund.",
+      "claudeAppPath": "Claude-Desktop-Startziel",
+      "claudeAppPathDesc": "Das Standardprofil kann ein Microsoft-Store-Ziel verwenden; Mehrfachinstanzen benötigen die echte Claude.exe."
     },
     "network": {
       "apiTitle": "Antigravity-Cockpit-API",
@@ -1018,7 +1022,15 @@
       "title": "Anwendungspfad nicht gefunden",
       "desc": "Der Anwendungspfad für {{app}} wurde nicht gefunden. Bitte jetzt festlegen, um fortzufahren.",
       "action": "Jetzt festlegen",
-      "codexLaunchHint": "Wenn deaktiviert, laufen Kontowechsel und Login-Überschreibung weiter, aber die Codex-App wird nicht mehr gestartet und dieser Pfadhinweis erscheint nicht erneut."
+      "codexLaunchHint": "Wenn deaktiviert, laufen Kontowechsel und Login-Überschreibung weiter, aber die Codex-App wird nicht mehr gestartet und dieser Pfadhinweis erscheint nicht erneut.",
+      "claudeMultiInstanceRequiresExe": "Claude-Mehrfachinstanzen benötigen den echten Claude.exe-Pfad. Microsoft-Store-Ziele gelten nur für das Standard-Desktopprofil.",
+      "scanApps": "Apps scannen",
+      "scanRoots": "Scanbereich",
+      "scanRootsPlaceholder": "Optional, Ordner oder Laufwerkswurzel waehlen; leer scannt WindowsApps je Laufwerk und ergaenzt Startmenue-Apps.",
+      "windowsApp": "Microsoft-Store-App",
+      "defaultOnly": "Nur für das Standard-Desktopprofil; für Mehrfachinstanzen bitte die echte Claude.exe wählen.",
+      "claudeScanEmpty": "Kein Claude-Desktop-Ziel gefunden. Wähle Claude.exe manuell oder passe die Scanbereiche an.",
+      "claudeTargetPlaceholder": "Claude.exe-Pfad oder shell:AppsFolder\\..."
     },
     "modal": {
       "desc": "Der App-Pfad für {{app}} wurde nicht gefunden. Bitte jetzt konfigurieren, um fortzufahren."
@@ -1914,7 +1926,12 @@
       },
       "oauthBinding": {
         "desc": "Optional. Es können nur OAuth-Konten mit refresh_token ausgewählt werden. Ohne Verknüpfung nutzt der API-Dienst weiter den bisherigen API-Key-Ablauf; nach der Verknüpfung verwendet die Anmeldung das OAuth-Konto und der Provider die API-Dienst-Konfiguration.",
-        "currentService": "API-Dienst: {{name}}"
+        "currentService": "API-Dienst: {{name}}",
+        "imageGenerationTooltip": "Bei Aktivierung entfernt der API-Dienst im lokalen Gateway vor dem Weiterleiten normaler Textchats die Tool-Deklaration image_generation; Bildmodelle werden nicht entfernt.",
+        "imageGenerationConfirm": {
+          "title": "image_generation deaktivieren",
+          "message": "Bei Aktivierung entfernt der API-Dienst im lokalen Gateway vor dem Weiterleiten normaler Textchats die Tool-Deklaration image_generation, um Fehler wie „Image generation is not enabled“ zu vermeiden. gpt-image und andere Bildmodelle werden nicht entfernt. Fortfahren?"
+        }
       },
       "customRoutingEdit": "Benutzerdefiniertes Routing bearbeiten",
       "customRoutingTitle": "Benutzerdefiniertes Routing",
@@ -2033,7 +2050,29 @@
       "hourly": "5-Stunden-Kontingent",
       "weekly": "Wöchentliches Kontingent",
       "reset": "Zurücksetzen",
-      "weeklyBlocksHourly": "Das Wochenkontingent ist 0, daher ist das 5-Stunden-Kontingent nicht verfügbar"
+      "weeklyBlocksHourly": "Das Wochenkontingent ist 0, daher ist das 5-Stunden-Kontingent nicht verfügbar",
+      "resetCredits": "Rücksetz. {{count}}",
+      "resetCreditsTitle": "Verbleibende Resets für das 5-Stunden-Fenster: {{count}}",
+      "resetCreditConfirm": "Bestätigen?",
+      "resetCreditDialogTitle": "Nutzung zurücksetzen?",
+      "resetCreditDialogDesc": "Setze das Rate-Limit zurück, um ohne Unterbrechung weiterzuarbeiten. Verfügbare Resets: {{count}}.",
+      "resetCreditDialogAction": "Nutzung zurücksetzen",
+      "resetCreditNoCredits": "Keine Resets verfügbar",
+      "resetCreditConsumed": "5-Stunden-Kontingent zurückgesetzt",
+      "resetCreditFailed": "Zurücksetzen fehlgeschlagen: {{error}}",
+      "resetCreditRefreshAfterConsumeFailed": "Reset gesendet, aber Kontingentaktualisierung fehlgeschlagen: {{error}}",
+      "resetCreditsTitleWithExpiry": "Verbleibende Rücksetzungen für das 5-Stunden-Fenster: {{count}}. Nächster Ablauf: {{time}}",
+      "resetCreditTimeUnknown": "Zeit unbekannt",
+      "resetCreditStatusAvailable": "Verfügbar",
+      "resetCreditStatusRedeemed": "Genutzt",
+      "resetCreditStatusExpired": "Abgelaufen",
+      "resetCreditStatusUnknown": "Unbekannt",
+      "resetCreditNextExpiry": "Nächster Ablauf: {{time}}",
+      "resetCreditDetailsTitle": "Rücksetzdetails",
+      "resetCreditNoRecords": "Keine Reset-Einträge",
+      "resetCreditRecordsLoadFailed": "Reset-Einträge konnten nicht geladen werden: {{error}}",
+      "resetCreditGrantedAt": "Gewährt",
+      "resetCreditExpiresAt": "Läuft ab"
     },
     "quotaError": {
       "badge": "Kontingentfehler",
@@ -2305,7 +2344,17 @@
       },
       "empty": {
         "title": "Keine Sitzungen zur Verwaltung",
-        "desc": "Im aktuellen Instanzsatz wurden keine Sitzungsdatensätze gefunden."
+        "desc": "Im aktuellen Instanzsatz wurden keine Sitzungsdatensätze gefunden.",
+        "searchTitle": "Keine passenden Sitzungen gefunden",
+        "searchDesc": "Passe die Titelbegriffe an und versuche es erneut."
+      },
+      "search": {
+        "titleLabel": "Titel",
+        "contentLabel": "Gesprächsinhalt",
+        "titlePlaceholder": "Nach Titel suchen",
+        "contentPlaceholder": "Gesprächsinhalt durchsuchen",
+        "apply": "Suchen",
+        "clear": "Leeren"
       },
       "messages": {
         "pickOne": "Bitte wähle mindestens eine Sitzung aus",
@@ -2339,15 +2388,7 @@
         "confirm": "Sitzungen kopieren"
       },
       "repairModal": {
-        "quickTitle": "Sichtbarkeit reparieren",
-        "quickDesc": "Aktualisiert die offiziellen Codex-state-DB-Einträge für die Seitenleiste.",
-        "deepTitle": "Sichtbarkeit reparieren",
-        "deepDesc": "Aktualisiert die offiziellen Codex-state-DB-Einträge für die Seitenleiste.",
-        "quickProgressTitle": "Reparaturfortschritt",
-        "deepProgressTitle": "Reparaturfortschritt",
         "running": "Reparatur läuft...",
-        "startQuick": "Reparatur starten",
-        "startDeep": "Reparatur starten",
         "progress": {
           "queued": "Reparatur wird gestartet...",
           "collectInstances": "Codex-Instanzen werden gesammelt...",
@@ -2359,15 +2400,20 @@
           "pruneBackups": "Alte Backups werden bereinigt...",
           "done": "Reparatur abgeschlossen",
           "writeSqliteProvider": "SQLite-Sichtbarkeit für {{instance}} wird geschrieben...",
-          "writeRolloutFiles": "Schreiben alter Sitzungsdateien wird übersprungen...",
+          "writeRolloutFiles": "Alte Sitzungsdateien werden geschrieben...",
           "writeSqliteTimestamps": "SQLite-Zeiten für {{instance}} werden korrigiert...",
-          "writeSessionIndex": "Schreiben alter Indexdateien wird übersprungen..."
+          "writeSessionIndex": "session_index wird geschrieben..."
         },
         "targetProvider": "Ziel-provider",
         "defaultProvider": "Standard",
         "loadingProviders": "Provider werden geladen...",
         "noProvider": "Kein provider gefunden",
         "providerLoadFailed": "Provider-Kandidaten konnten nicht geladen werden: {{error}}",
+        "modeTitle": "Reparaturmodus",
+        "modeQuick": "Schnellreparatur",
+        "modeQuickDesc": "Korrigiert die offizielle State-DB und die erste Metadatenzeile der Sitzung. Geeignet nach normalen Kontowechseln.",
+        "modeDeep": "Tiefenreparatur",
+        "modeDeepDesc": "Behält die aktuelle vollständige Metadatenreparatur zum Testen bei, wenn die Schnellreparatur nicht reicht.",
         "scopeTitle": "Sitzungsumfang",
         "scopeAll": "Alle Sitzungen",
         "scopeAllDesc": "{{count}} Sitzung(en) in der aktuellen Liste reparieren.",
@@ -2503,7 +2549,13 @@
         "switchRequiresBinding": "Bitte zuerst ein OAuth-Konto binden",
         "clearAction": "Trennen",
         "clearSuccess": "OAuth-Verknüpfung entfernt.",
-        "clearFailed": "OAuth-Verknüpfung konnte nicht entfernt werden: {{error}}"
+        "clearFailed": "OAuth-Verknüpfung konnte nicht entfernt werden: {{error}}",
+        "useLocalGateway": "image_generation deaktivieren",
+        "localGatewayTooltip": "Bei Aktivierung laufen Textchats dieses per OAuth gebundenen API-Key-Kontos über das lokale Gateway, das image_generation vor dem Weiterleiten entfernt; Bildmodelle werden nicht entfernt.",
+        "localGatewayConfirm": {
+          "title": "image_generation-Fähigkeit deaktivieren",
+          "message": "Bei Aktivierung laufen normale Textchats dieses per OAuth gebundenen API-Key-Kontos über das lokale Gateway. Dort wird die Tool-Deklaration image_generation vor dem Weiterleiten entfernt, um Fehler wie „Image generation is not enabled“ zu vermeiden. gpt-image und andere Bildmodelle werden nicht entfernt. Fortfahren?"
+        }
       }
     },
     "modelProviders": {
@@ -2647,6 +2699,46 @@
         "checkProviderStatus": "Prüfe Dienststatus, Proxy oder API-Kompatibilität des Anbieters.",
         "checkModelsApi": "Bestätige, dass der Anbieter eine OpenAI-kompatible Modellliste zurückgibt."
       },
+      "batchTest": {
+        "entry": "Alle testen",
+        "entryHint": "Echte Chat-Fähigkeit der Provider gesammelt testen",
+        "selectedCount": "{{count}} ausgewählt",
+        "title": "Modell-Provider gesammelt testen",
+        "selectTitle": "Provider zum Testen wählen",
+        "selectDesc": "Ausgewählte Provider werden für den Chat-Test temporär an das lokale Gateway gehängt und je nach Provider-Protokoll upstream weitergeleitet.",
+        "selectionSummary": "{{selected}} ausgewählt / {{total}} testbar",
+        "emptySelection": "Bitte mindestens einen Provider mit API Key auswählen.",
+        "noApiKey": "Kein API Key",
+        "gatewayProtocol": "Chat Completions · Gateway",
+        "directProtocol": "Responses · Gateway",
+        "start": "Test starten",
+        "kicker": "Provider-Test",
+        "resultsTitle": "Ergebnisse des Provider-Chat-Tests",
+        "totalCount": "{{count}} Provider",
+        "progress": "Testfortschritt",
+        "selectVisible": "Sichtbare wählen",
+        "resultSelectedCount": "{{count}} ausgewählt",
+        "selectFailed": "Fehler wählen",
+        "deleteConfirm": "{{providerCount}} ausgewählte Provider löschen? Dabei werden auch {{accountCount}} exakt verknüpfte Codex-API-Key-Konten gelöscht.",
+        "deleteSuccess": "{{providerCount}} Provider und {{accountCount}} verknüpfte Konten gelöscht.",
+        "deleteFailed": "Ausgewählte Elemente konnten nicht gelöscht werden: {{error}}",
+        "protocolSummary": "{{protocol}} · {{mode}} · {{model}}",
+        "modelUnknown": "Modell ausstehend",
+        "promptLabel": "Eingabe",
+        "pendingDesc": "Wartet auf Start.",
+        "runningDesc": "Chat-Anfrage wird gesendet.",
+        "noReply": "Der Upstream hat keine lesbare Antwort zurückgegeben.",
+        "unknownError": "Unbekannter Fehler",
+        "status": {
+          "all": "Alle",
+          "success": "Erfolg",
+          "error": "Fehlgeschlagen",
+          "running": "Läuft",
+          "pending": "Ausstehend",
+          "completed": "Abgeschlossen"
+        },
+        "officialClientOnlyError": "Dieser Anbieter erlaubt nur Anfragen vom offiziellen Codex-Client. Der Ein-Klick-Test nutzt jetzt das lokale Gateway, aber der Upstream hat diese Testanfrage weiterhin abgelehnt. Maßgeblich ist das Verhalten nach dem Start im offiziellen Codex."
+      },
       "enableAndStart": "Starten",
       "instance": {
         "label": "Instanz starten",
@@ -2721,6 +2813,15 @@
       "oauthBinding": {
         "desc": "Optional. Jedes OAuth-Konto mit refresh_token kann verknüpft werden. Ohne Verknüpfung nutzt der Anbieter weiter den ursprünglichen API-Key-Ablauf.",
         "currentProvider": "Anbieter: {{name}}"
+      },
+      "sort": {
+        "custom": "Eigene Reihenfolge",
+        "customModalTitle": "Eigene Anbieterreihenfolge",
+        "customModalDesc": "Ziehe Anbieter oder nutze die Auf/Ab-Schaltflächen, um die Anzeige zu sortieren.",
+        "customDragHandle": "Zum Sortieren ziehen",
+        "customMoveUp": "Nach oben",
+        "customMoveDown": "Nach unten",
+        "customReset": "Eigene Reihenfolge zurücksetzen"
       }
     },
     "quickSwitch": {
@@ -3305,7 +3406,8 @@
     },
     "claudeRefreshInterval": "Kontingent automatisch aktualisieren",
     "claude": {
-      "appPath": "Claude Desktop-Pfad"
+      "appPath": "Claude-Pfad",
+      "appTargetPlaceholder": "Claude.exe-Pfad oder shell:AppsFolder\\..."
     }
   },
   "quotaAlert": {
@@ -4619,40 +4721,45 @@
       "claudeAdded": "Claude hinzugefügt",
       "addToCodex": "Zu Codex",
       "addToClaude": "Zu Claude CLI",
+      "addToClaudeDesktop": "Zu Claude",
+      "addToClaudeCli": "Zu Claude CLI",
       "codexShort": "Codex",
       "claudeShort": "Claude CLI"
+    },
+    "prefill": {
+      "claudeDesktopReady": "APIKEY.FUN-Daten sind eingetragen. Bitte für Claude bestätigen."
     },
     "copyKey": "Copy Key​",
     "clearKey": "Clear input​"
   },
   "claude": {
     "import": {
-      "localSuccess": "{{count}} lokale Claude Desktop Anmeldung(en) importiert",
-      "localClient": "Aktuellen Desktop importieren",
+      "localSuccess": "{{count}} lokale Claude Anmeldung(en) importiert",
+      "localClient": "Aktuellen Claude importieren",
       "jsonLabel": "JSON-Daten",
       "jsonPlaceholder": "Exportiertes Claude-Konto-JSON einfügen",
-      "localDesc": "Liest den aktuellen Anmeldestatus der offiziellen Claude Desktop App und speichert ihn als lokalen Kontoschnappschuss in diesem Tool.",
-      "desktopJsonPlaceholder": "Exportiertes Claude Desktop-Konto-JSON einfügen",
+      "localDesc": "Liest den aktuellen Anmeldestatus der offiziellen Claude App und speichert ihn als lokalen Kontoschnappschuss in diesem Tool.",
+      "desktopJsonPlaceholder": "Exportiertes Claude Gateway-Konto-JSON einfügen",
       "cliJsonPlaceholder": "Exportiertes Claude CLI-Konto-JSON einfügen"
     },
     "deleteCurrentDisabled": "Aktuelles Konto kann nicht gelöscht werden",
     "flowNotice": {
       "title": "Claude-Konten verwalten",
-      "desc": "Dieses Tool verwaltet den Anmeldestatus von Claude Desktop und Anthropic API Keys. Die Desktop-Anmeldung erfolgt im Autorisierungsfenster dieser Plattform und wird zuerst lokal gespeichert; erst beim Kontowechsel wird sie in die offizielle Claude Desktop App geschrieben.",
-      "permission": "Berechtigungen: Lesen und Schreiben im Datenverzeichnis der offiziellen Claude Desktop App. API Keys und Desktop-Schnappschüsse werden in den lokalen Kontodaten dieses Tools gespeichert.",
-      "network": "Netzwerk: Das Desktop-Anmeldefenster öffnet claude.ai; Kontoaktualisierungen können Claude Web Schnittstellen anfragen. Der API-Key-Import selbst nutzt kein Netzwerk.",
-      "desktopDesc": "Dieses Tool verwaltet den Anmeldestatus von Claude Desktop. Die Anmeldung wird zuerst lokal gespeichert und erst beim Kontowechsel in die offizielle Claude Desktop-App geschrieben.",
+      "desc": "Dieses Tool verwaltet den Anmeldestatus von Claude und Anthropic API Keys. Die Claude-Anmeldung erfolgt im Autorisierungsfenster dieser Plattform und wird zuerst lokal gespeichert; erst beim Kontowechsel wird sie in die offizielle Claude App geschrieben.",
+      "permission": "Berechtigungen: Lesen und Schreiben im Datenverzeichnis der offiziellen Claude App. API Keys und Claude-Schnappschüsse werden in den lokalen Kontodaten dieses Tools gespeichert.",
+      "network": "Netzwerk: Das Claude-Anmeldefenster öffnet claude.ai; Kontoaktualisierungen können Claude Web Schnittstellen anfragen. Der API-Key-Import selbst nutzt kein Netzwerk.",
+      "desktopDesc": "Dieses Tool verwaltet den Anmeldestatus von Claude. Die Anmeldung wird zuerst lokal gespeichert und erst beim Kontowechsel in die offizielle Claude-App geschrieben.",
       "cliDesc": "Dieses Tool verwaltet Claude Code OAuth und API Keys mehrerer Anbieter. OAuth-Wechsel schreiben in die lokale Claude-Code-Konfiguration; API Keys schreiben Anbieter-env-Werte in Claude Code settings.json.",
-      "desktopPermission": "Berechtigungen: Lesen/Schreiben im Datenverzeichnis der offiziellen Claude Desktop-App. Desktop-Schnappschüsse werden in den lokalen Kontodaten dieses Tools gespeichert.",
+      "desktopPermission": "Berechtigungen: Lesen/Schreiben im Datenverzeichnis der offiziellen Claude-App. Claude-Schnappschüsse werden in den lokalen Kontodaten dieses Tools gespeichert.",
       "cliPermission": "Berechtigungsumfang: lokale Claude-Code-Konfiguration und Claude-Code-Anmeldedaten im macOS Keychain lesen/schreiben; API-Key-Konten werden lokal in diesem Tool gespeichert und beim Wechseln oder Starten der CLI als Klartext-env in settings.json geschrieben.",
-      "desktopNetwork": "Netzwerk: Das Desktop-Anmeldefenster öffnet claude.ai; Kontoaktualisierungen können Claude Web-Endpunkte anfragen.",
+      "desktopNetwork": "Netzwerk: Das Claude-Anmeldefenster öffnet claude.ai; Kontoaktualisierungen können Claude Web-Endpunkte anfragen.",
       "cliNetwork": "Netzwerk: OAuth nutzt offizielle Claude-Autorisierung sowie token/profile/usage-Endpunkte; API-Key-Import ist offline, danach kontaktiert Claude CLI den gewählten Provider."
     },
     "search": "Claude-Konten suchen...",
     "noAccounts": "Keine Claude-Konten",
     "addAccount": {
       "title": "Claude-Konto hinzufügen",
-      "desktopTitle": "Claude Desktop-Konto hinzufügen",
+      "desktopTitle": "Claude-Konto hinzufügen",
       "cliTitle": "Claude CLI-Konto hinzufügen"
     },
     "deleteConfirm": "Claude-Konto {{email}} löschen?",
@@ -4660,11 +4767,11 @@
       "success": "Erfolgreich gewechselt"
     },
     "instances": {
-      "unsupportedDescPlatform": "Mehrere Claude Desktop-Instanzen werden nur unter macOS, Windows und Linux unterstützt.",
+      "unsupportedDescPlatform": "Mehrere Claude-Instanzen werden nur unter macOS, Windows und Linux unterstützt.",
       "launchDialogTitle": "Instanz starten",
       "launchCommand": "Startbefehl",
       "executeInTerminal": "Im Terminal ausführen",
-      "startSuccess": "Claude Desktop wurde gestartet"
+      "startSuccess": "Claude wurde gestartet"
     },
     "quota": {
       "title": "Kontingent",
@@ -4682,34 +4789,40 @@
       "refreshWithWarning": "Kontingent-Refresh fehlgeschlagen: {{error}}",
       "notUpdated": "Kontingent nicht aktualisiert",
       "updated": "Aktualisiert",
-      "notUpdatedShort": "Nicht aktualisiert"
+      "notUpdatedShort": "Nicht aktualisiert",
+      "openVerification": "Prüfung öffnen",
+      "openingVerification": "Wird geöffnet...",
+      "verificationWindowOpened": "Claude-Prüffenster geöffnet. Aktualisieren Sie das Kontingent nach der Prüfung erneut.",
+      "verificationWindowFailed": "Claude-Prüffenster konnte nicht geöffnet werden: {{error}}"
     },
     "addTabs": {
       "desktop": "Desk",
       "oauth": "OAuth",
       "apiKey": "API-Schlüssel",
-      "import": "Lokal/JSON"
+      "import": "Lokal/JSON",
+      "desktopGateway": "Zugang"
     },
     "authMode": {
       "oauth": "OAuth-Modus",
       "setup_token": "Setup-Token",
       "api_key": "API-Schlüssel",
-      "desktop_oauth": "Desktop-Login"
+      "desktop_oauth": "Claude-Login"
     },
     "apiKey": {
-      "desc": "Claude CLI API Key als eigene Zugangsdaten speichern. Beim Wechseln oder Starten der CLI werden Anbieter-env-Werte in Claude Code settings.json geschrieben, nicht in den Claude-Desktop-Anmeldestatus.",
+      "desc": "Claude CLI API Key als eigene Zugangsdaten speichern. Beim Wechseln oder Starten der CLI werden Anbieter-env-Werte in Claude Code settings.json geschrieben, nicht in den Claude-Anmeldestatus.",
       "nameLabel": "Kontoname",
       "namePlaceholder": "Optional, z. B. APIKEY.FUN",
       "keyLabel": "API-Schlüssel",
       "placeholder": "Provider-API-Key einfügen",
       "hide": "API Key verbergen",
       "show": "API Key anzeigen",
-      "hint": "API-Key-Konten sind nur für Claude CLI. Sie werden als Klartext-env in Claude Code settings.json geschrieben, beeinflussen Claude Desktop nicht und unterstützen keine Abo-Kontingentaktualisierung.",
+      "hint": "API-Key-Konten sind nur für Claude CLI. Sie werden als Klartext-env in Claude Code settings.json geschrieben, beeinflussen Claude nicht und unterstützen keine Abo-Kontingentaktualisierung.",
       "importAction": "API Key importieren",
       "required": "API Key eingeben",
+      "templateRequired": "{{label}} eingeben",
       "importSuccess": "Claude API-Key-Konto importiert: {{name}}",
       "quotaUnsupported": "API-Key-Konten unterstützen keine Aktualisierung",
-      "switchDisabled": "API-Key-Konten können nicht zu Claude Desktop wechseln",
+      "switchDisabled": "API-Key-Konten können nicht zu Claude wechseln",
       "cliUnsupported": "API-Key-Konten können Claude CLI nicht starten",
       "providerLabel": "Anbieter",
       "customProvider": "Benutzerdefiniert",
@@ -4721,28 +4834,49 @@
       "baseUrlInvalid": "Base URL ist keine gültige URL"
     },
     "desktopOAuth": {
-      "title": "Claude Desktop-Login",
+      "title": "Claude-Login",
       "desc": "Claude-Login in diesem Tool; Google, Apple, E-Mail und free werden unterstützt.",
       "start": "Login öffnen",
-      "hint": "Lokal speichern; erst beim Wechsel in Claude Desktop schreiben.",
+      "preparingRuntime": "Login vorbereiten...",
+      "hint": "Lokal speichern; erst beim Wechsel in Claude schreiben.",
+      "runtimeHint": "Bei der ersten Nutzung kann die Electron-Login-Komponente in den lokalen App-Datenordner heruntergeladen und geprüft werden; sie ist nicht im Installer enthalten und wird danach wiederverwendet.",
       "nameLabel": "Kontoname",
       "namePlaceholder": "Optional, z. B. Claude Free",
       "waiting": "Im Claude-Fenster anmelden, dann hier Import abschließen.",
       "profileDir": "Isoliertes profile-Verzeichnis",
       "complete": "Import abschließen",
-      "localTitle": "Aktuelles Desktop importieren",
-      "localDesc": "Aktuelle Claude Desktop-Anmeldung als lokalen Snapshot kopieren.",
+      "localTitle": "Aktuelles Claude importieren",
+      "localDesc": "Aktuelle Claude-Anmeldung als lokalen Snapshot kopieren.",
       "localAction": "Importieren",
-      "localSuccess": "Lokale Claude Desktop-Anmeldung importiert: {{name}}",
-      "importSuccess": "Claude Desktop-Anmeldung importiert: {{name}}",
-      "switchHint": "Zum offiziellen Claude Desktop wechseln",
-      "planUnknown": "Abo unbekannt"
+      "localSuccess": "Lokale Claude-Anmeldung importiert: {{name}}",
+      "importSuccess": "Claude-Anmeldung importiert: {{name}}",
+      "switchHint": "Zum offiziellen Claude wechseln",
+      "planUnknown": "Abo unbekannt",
+      "progress": {
+        "start": "Anmeldevorgang vorbereiten",
+        "profile": "Isoliertes Profil erstellen",
+        "resolveRuntime": "Anmeldekomponente suchen",
+        "checkCache": "Lokalen Komponenten-Cache prüfen",
+        "cached": "Lokalen Komponenten-Cache verwenden",
+        "downloadStart": "Komponenten-Download starten",
+        "downloading": "Anmeldekomponente herunterladen",
+        "downloaded": "Anmeldekomponente heruntergeladen",
+        "verify": "Komponentenintegrität prüfen",
+        "extract": "Anmeldekomponente entpacken",
+        "runtimeReady": "Anmeldekomponente bereit",
+        "launch": "Claude-Anmeldefenster öffnen",
+        "ready": "Anmeldefenster geöffnet",
+        "default": "Anmeldekomponente vorbereiten",
+        "bytesWithTotal": "{{downloaded}} von {{total}} heruntergeladen",
+        "bytesOnly": "{{downloaded}} heruntergeladen",
+        "hint": "Nach der ersten Einrichtung wird der lokale Cache direkt wiederverwendet."
+      }
     },
     "oauth": {
       "title": "Claude OAuth-Autorisierung",
       "desc": "Öffne die offizielle Claude OAuth-Autorisierungsseite und füge danach Rückruflink oder Code ein, um das Konto zu importieren.",
       "start": "OAuth autorisieren",
-      "proRequiredHint": "Claude OAuth wird normalerweise für Claude Code verwendet. Wenn die Seite bei Upgrade oder fehlender Berechtigung stehen bleibt, nutze Claude Desktop-Anmeldung.",
+      "proRequiredHint": "Claude OAuth wird normalerweise für Claude Code verwendet. Wenn die Seite bei Upgrade oder fehlender Berechtigung stehen bleibt, nutze Claude-Anmeldung.",
       "openInstruction": "Klicke unten auf die Schaltfläche und schließe die Claude-OAuth-Autorisierung im Browser ab.",
       "waiting": "Füge nach Abschluss die endgültige Seitenadresse oder den angezeigten Code unten ein.",
       "authUrl": "Autorisierungslink",
@@ -4762,7 +4896,7 @@
       "updateFailed": "Abo-Kennzeichen konnte nicht aktualisiert werden: {{error}}"
     },
     "legacyOAuth": {
-      "switchDisabled": "Alte OAuth-Konten können nicht zu Claude Desktop wechseln",
+      "switchDisabled": "Alte OAuth-Konten können nicht zu Claude wechseln",
       "quotaUnsupported": "Alte OAuth-Konten unterstützen keine Aktualisierung mehr",
       "cliUnsupported": "Alte OAuth-Konten können Claude CLI nicht starten"
     },
@@ -4798,12 +4932,54 @@
     "deleteSelectedLabel": "{{count}} Konten",
     "subPlatform": {
       "label": "Claude-Unterplattform",
-      "desktop": "Claude Desktop-App",
+      "desktop": "Claude-App",
       "cli": "Claude-Befehlszeile"
     },
-    "searchDesktop": "Claude Desktop-Konten suchen...",
+    "searchDesktop": "Claude-Konten suchen...",
     "searchCli": "Claude CLI-Konten suchen...",
-    "noDesktopAccounts": "Noch keine Claude Desktop-Konten",
-    "noCliAccounts": "Noch keine Claude CLI-Konten"
+    "noDesktopAccounts": "Noch keine Claude-Konten",
+    "noCliAccounts": "Noch keine Claude CLI-Konten",
+    "desktopGateway": {
+      "label": "Zugang",
+      "authScheme": "Auth-Schema",
+      "importAction": "Gateway importieren",
+      "importSuccess": "Claude Gateway-Konto importiert: {{name}}",
+      "baseUrlRequired": "Gateway Base URL eingeben",
+      "noQuota": "Gateway-Konten zeigen kein Claude-Abo-Kontingent",
+      "desc": "Speichert einen Gateway API Key als Claude 3P-Konfiguration. Beim Wechsel wird sie in die offizielle Claude-Konfiguration geschrieben und Claude gestartet.",
+      "hint": "Gateway-Konten lesen keine Claude-Abo-Daten. Der API Key wird mit der offiziellen 3P-Konfiguration in das lokale Claude geschrieben.",
+      "modelsLabel": "Modellkatalog",
+      "modelsEmpty": "Dieses Gateway hat keine Modelle zurückgegeben.",
+      "modelsLoaded": "{{count}} Modelle geladen. Sie können sie vor dem Speichern ändern.",
+      "modelsLoadFailed": "Modelle konnten nicht geladen werden: {{error}}.",
+      "usingPresetMappings": "Voreingestellte Zuordnungen werden verwendet. Sie können sie vor dem Speichern ändern.",
+      "manualModels": "Manuelle Modelle",
+      "modelsPlaceholder": "Eine Modell-ID pro Zeile",
+      "modelsLoading": "Modellkatalog wird geladen...",
+      "modelsRequired": "Modellkatalog eingeben",
+      "editTitle": "Claude Gateway bearbeiten",
+      "updateAction": "Gateway speichern",
+      "updateSuccess": "Claude Gateway-Konto aktualisiert: {{name}}",
+      "connectionMode": "Verbindung",
+      "modeDirect": "Direkt",
+      "modeLocalMapping": "Lokales Mapping",
+      "mappingsRequired": "Modellzuordnung einrichten",
+      "mappingsIncomplete": "Modellzuordnungen vervollständigen",
+      "mappingDesktopModelDuplicated": "Claude-Modellnamen dürfen sich nicht wiederholen: {{model}}",
+      "mappingDesktopModelInvalid": "Zugeordnete Claude-Modellnamen müssen von Claude erkannt werden",
+      "directModelsInvalid": "Direktmodus unterstützt nur von Claude erkannte Claude-Modellnamen",
+      "desktopModelPlaceholder": "Claude-Modell",
+      "upstreamModelPlaceholder": "Upstream-Modell",
+      "addMapping": "Zuordnung hinzufügen",
+      "mappingSummary": "{{count}} Zuordnungen eingerichtet",
+      "mappingSummaryHint": "Vor dem Speichern prüfen oder ändern.",
+      "editMappings": "Zuordnungen ändern",
+      "moreMappings": "{{count}} weitere",
+      "mappingEditorTitle": "Modellzuordnungen",
+      "hideMappings": "Einklappen",
+      "labelOverridePlaceholder": "Anzeigename im Menü",
+      "supports1mLabel": "1M-Unterstützung deklarieren",
+      "supports1mShort": "1M Kontext"
+    }
   }
 }
