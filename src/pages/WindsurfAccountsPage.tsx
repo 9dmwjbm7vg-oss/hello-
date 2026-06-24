@@ -32,6 +32,7 @@ import { ExportJsonModal } from '../components/ExportJsonModal';
 import { ModalErrorMessage } from '../components/ModalErrorMessage';
 import { MfaQuickCodeSelect } from '../components/MfaQuickCodeSelect';
 import { PaginationControls } from '../components/PaginationControls';
+import { scrollElementIntoView } from '../utils/reducedMotion';
 import {
   getWindsurfCreditsSummary,
   getWindsurfOfficialUsageMode,
@@ -430,7 +431,7 @@ export function WindsurfAccountsPage() {
 
   const scrollModalFeedbackIntoView = useCallback((ref: { current: HTMLDivElement | null }) => {
     requestAnimationFrame(() => {
-      ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      scrollElementIntoView(ref.current, { block: 'nearest' });
     });
   }, []);
 

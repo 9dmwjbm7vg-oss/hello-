@@ -6,6 +6,7 @@ import { PLATFORM_PAGE_MAP, type PlatformId } from '../../types/platform';
 import type { Page } from '../../types/navigation';
 import { renderPlatformIcon } from '../../utils/platformMeta';
 import { setAntigravityRuntimeTargetFromPlatform } from '../../utils/antigravityRuntimeTarget';
+import { isReducedMotionEnabled } from '../../utils/reducedMotion';
 
 export interface PlatformGroupSwitcherOption {
   platformId: PlatformId;
@@ -92,13 +93,21 @@ export function PlatformGroupSwitcher({
 
     updateDropdownPosition();
     const raf = window.requestAnimationFrame(updateDropdownPosition);
-    const handleViewportChange = () => updateDropdownPosition();
-    window.addEventListener('resize', handleViewportChange);
-    window.addEventListener('scroll', handleViewportChange, true);
+    const handleResize = () => updateDropdownPosition();
+    const handleScroll = () => {
+      if (isReducedMotionEnabled()) {
+        setOpen(false);
+        return;
+      }
+
+      updateDropdownPosition();
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('scroll', handleScroll, true);
     return () => {
       window.cancelAnimationFrame(raf);
-      window.removeEventListener('resize', handleViewportChange);
-      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('scroll', handleScroll, true);
     };
   }, [open, updateDropdownPosition]);
 
@@ -133,7 +142,12 @@ export function PlatformGroupSwitcher({
         type="button"
         className={`platform-group-switcher-trigger ${open ? 'is-open' : ''}`}
         ref={triggerRef}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          if (!open) {
+            updateDropdownPosition();
+          }
+          setOpen((prev) => !prev);
+        }}
         aria-label={t('platformLayout.groupSwitchLabel', '切换同组平台')}
         aria-haspopup="listbox"
         aria-expanded={open}

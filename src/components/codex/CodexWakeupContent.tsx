@@ -64,12 +64,14 @@ import {
   maskSensitiveValue,
   PRIVACY_MODE_CHANGED_EVENT,
 } from '../../utils/privacy';
+import { isReducedMotionEnabled } from '../../utils/reducedMotion';
 
 const WAKEUP_ACCOUNT_PAGE_SIZE_OPTIONS = [50, 100, 200] as const;
 
 interface CodexWakeupGeneralConfig {
   language?: string;
   theme?: string;
+  reduced_motion_enabled: boolean;
   auto_refresh_minutes: number;
   codex_auto_refresh_minutes?: number;
   close_behavior?: string;
@@ -655,12 +657,20 @@ function WakeupSingleSelectDropdown({
       setOpen(false);
     };
     document.addEventListener('mousedown', handlePointerDown);
+    const handleScroll = () => {
+      if (isReducedMotionEnabled()) {
+        setOpen(false);
+        return;
+      }
+
+      updatePanelPosition();
+    };
     window.addEventListener('resize', updatePanelPosition);
-    window.addEventListener('scroll', updatePanelPosition, true);
+    window.addEventListener('scroll', handleScroll, true);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('resize', updatePanelPosition);
-      window.removeEventListener('scroll', updatePanelPosition, true);
+      window.removeEventListener('scroll', handleScroll, true);
     };
   }, [disabled, open]);
 
@@ -1610,6 +1620,7 @@ export function CodexWakeupContent({
     await invoke('save_general_config', {
       language: config.language,
       theme: config.theme,
+      reducedMotionEnabled: config.reduced_motion_enabled,
       autoRefreshMinutes: config.auto_refresh_minutes,
       codexAutoRefreshMinutes: QUOTA_RESET_MIN_REFRESH_MINUTES,
       closeBehavior: config.close_behavior || 'ask',

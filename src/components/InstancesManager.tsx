@@ -38,6 +38,7 @@ import {
 } from "../types/instance";
 import type { PlatformId } from "../types/platform";
 import type { CodexQuickConfig } from "../types/codex";
+import { scrollElementIntoView } from "../utils/reducedMotion";
 import {
   FileCorruptedModal,
   parseFileCorruptedError,
@@ -593,7 +594,7 @@ export function InstancesManager<TAccount extends AccountLike>({
 
   useEffect(() => {
     if (!formError || !showModal) return;
-    formErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    scrollElementIntoView(formErrorRef.current, { block: "end" });
   }, [formError, formErrorTick, showModal]);
 
   useEffect(() => {
@@ -1872,9 +1873,8 @@ export function InstancesManager<TAccount extends AccountLike>({
         const activeItem = portalMenuRef.current?.querySelector<HTMLElement>(
           '[data-account-select-active="true"]',
         );
-        activeItem?.scrollIntoView({
+        scrollElementIntoView(activeItem, {
           block: "nearest",
-          behavior: "smooth",
         });
       });
 
@@ -2087,9 +2087,8 @@ export function InstancesManager<TAccount extends AccountLike>({
         const activeItem = portalMenuRef.current?.querySelector<HTMLElement>(
           '[data-account-select-active="true"]',
         );
-        activeItem?.scrollIntoView({
+        scrollElementIntoView(activeItem, {
           block: "nearest",
-          behavior: "smooth",
         });
       });
 

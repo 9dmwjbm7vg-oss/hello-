@@ -71,6 +71,7 @@ import type {
   CodexLocalAccessUsageStats,
   CodexLocalAccessUsageEventPage,
 } from "../types/codexLocalAccess";
+import { scrollElementTo } from "../utils/reducedMotion";
 import { buildCodexAccountPresentation } from "../presentation/platformAccountPresentation";
 import {
   formatCodexQuotaPoolPercent,
@@ -1062,9 +1063,9 @@ export function CodexApiServicePage() {
 
   useEffect(() => {
     if (!testDialogOpen) return;
-    testChatScrollRef.current?.scrollTo({
-      top: testChatScrollRef.current.scrollHeight,
-      behavior: "smooth",
+    const scrollNode = testChatScrollRef.current;
+    scrollElementTo(scrollNode, {
+      top: scrollNode?.scrollHeight ?? 0,
     });
   }, [testChatMessages, testDialogOpen]);
 

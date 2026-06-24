@@ -66,6 +66,7 @@ import {
 } from './utils/externalProviderImport';
 import { runAutoBackupCycle } from './services/scheduledBackupService';
 import { prepareCodexLocalAccessForRestart } from './services/codexLocalAccessService';
+import { applyReducedMotion } from './utils/reducedMotion';
 
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })),
@@ -164,6 +165,7 @@ const LogViewerModal = lazy(() =>
 
 interface GeneralConfigTheme {
   theme: string;
+  reduced_motion_enabled: boolean;
   ui_scale?: number;
 }
 
@@ -1743,6 +1745,7 @@ function MainApp() {
       try {
         const config = await invoke<GeneralConfigTheme>('get_general_config');
         applyTheme(config.theme);
+        applyReducedMotion(config.reduced_motion_enabled);
         void applyUiScale(config.ui_scale);
         if (config.theme === 'system') {
           cleanup = watchSystemTheme();
@@ -1758,6 +1761,22 @@ function MainApp() {
       if (cleanup) {
         cleanup();
       }
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncReducedMotionFromConfig = async () => {
+      try {
+        const config = await invoke<GeneralConfigTheme>('get_general_config');
+        applyReducedMotion(config.reduced_motion_enabled);
+      } catch (error) {
+        console.error('Failed to sync reduced motion config:', error);
+      }
+    };
+
+    window.addEventListener('config-updated', syncReducedMotionFromConfig);
+    return () => {
+      window.removeEventListener('config-updated', syncReducedMotionFromConfig);
     };
   }, []);
 

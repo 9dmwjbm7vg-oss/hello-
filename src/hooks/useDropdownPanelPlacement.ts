@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { isReducedMotionEnabled } from '../utils/reducedMotion';
 
 const PANEL_GAP = 8;
 const VIEWPORT_MARGIN = 12;
@@ -38,13 +39,20 @@ export function useDropdownPanelPlacement(
     };
 
     const frameId = window.requestAnimationFrame(updatePanelPosition);
+    const handleScroll = () => {
+      if (isReducedMotionEnabled()) {
+        return;
+      }
+
+      updatePanelPosition();
+    };
     window.addEventListener('resize', updatePanelPosition);
-    window.addEventListener('scroll', updatePanelPosition, true);
+    window.addEventListener('scroll', handleScroll, true);
 
     return () => {
       window.cancelAnimationFrame(frameId);
       window.removeEventListener('resize', updatePanelPosition);
-      window.removeEventListener('scroll', updatePanelPosition, true);
+      window.removeEventListener('scroll', handleScroll, true);
     };
   }, [dependencyKey, open, rootRef]);
 

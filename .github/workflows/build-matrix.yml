@@ -142,6 +142,45 @@ jobs:
             echo "Log file not found"
           fi
 
+      - name: Diagnose DMG bundling failure (PR)
+        if: failure() && github.event_name == 'pull_request' && matrix.label == 'macos-universal'
+        shell: bash
+        run: |
+          set -uo pipefail
+          log_file="build-${{ matrix.label }}.log"
+          if [ -f "$log_file" ]; then
+            exec > >(tee -a "$log_file") 2>&1
+          fi
+
+          dmg_dir="${{ matrix.release_dir }}/bundle/dmg"
+          dmg_script="${dmg_dir}/bundle_dmg.sh"
+
+          echo "=== DMG directory ==="
+          ls -la "$dmg_dir" || true
+
+          if [ ! -f "$dmg_script" ]; then
+            echo "DMG script not found: $dmg_script"
+            exit 0
+          fi
+
+          echo "=== DMG script head ==="
+          sed -n '1,120p' "$dmg_script"
+
+          echo "=== Disk images before trace ==="
+          hdiutil info || true
+
+          echo "=== Trace DMG script ==="
+          (
+            cd "$dmg_dir"
+            bash -x ./bundle_dmg.sh
+          )
+          trace_status=$?
+          echo "=== Trace exit status: ${trace_status} ==="
+
+          echo "=== Disk images after trace ==="
+          hdiutil info || true
+          exit 0
+
       - name: Build app (signed)
         if: github.event_name != 'pull_request'
         shell: bash

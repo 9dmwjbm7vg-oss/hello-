@@ -39,6 +39,7 @@ import type {
   CodexLocalAccessStatsWindow,
   CodexLocalAccessUsageStats,
 } from "../types/codexLocalAccess";
+import { scrollElementTo } from "../utils/reducedMotion";
 import { getCodexPlanFilterKey } from "../types/codex";
 import {
   buildCodexAccountPresentation,
@@ -632,9 +633,9 @@ export function CodexLocalAccessModal({
 
   useEffect(() => {
     if (!testDialogOpen) return;
-    testChatScrollRef.current?.scrollTo({
-      top: testChatScrollRef.current.scrollHeight,
-      behavior: "smooth",
+    const scrollNode = testChatScrollRef.current;
+    scrollElementTo(scrollNode, {
+      top: scrollNode?.scrollHeight ?? 0,
     });
   }, [testChatMessages, testDialogOpen]);
 

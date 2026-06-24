@@ -49,6 +49,7 @@ import {
   removeAccountRefreshOverride,
   type AccountRefreshOverrides,
 } from '../utils/currentAccountRefresh';
+import { applyReducedMotion } from '../utils/reducedMotion';
 import { useGitHubCopilotAccountStore } from '../stores/useGitHubCopilotAccountStore';
 import { useWindsurfAccountStore } from '../stores/useWindsurfAccountStore';
 import { useKiroAccountStore } from '../stores/useKiroAccountStore';
@@ -105,6 +106,7 @@ interface GeneralConfig {
   language: string;
   default_terminal: string;
   theme: string;
+  reduced_motion_enabled: boolean;
   ui_scale: number;
   auto_refresh_minutes: number;
   codex_auto_refresh_minutes: number;
@@ -380,6 +382,7 @@ export function SettingsPage() {
   const [language, setLanguage] = useState(getCurrentLanguage());
   const [defaultTerminal, setDefaultTerminal] = useState('system');
   const [theme, setTheme] = useState('system');
+  const [reducedMotionEnabled, setReducedMotionEnabled] = useState(false);
   const [uiScale, setUiScale] = useState('1');
   const [autoRefresh, setAutoRefresh] = useState('5');
   const [codexAutoRefresh, setCodexAutoRefresh] = useState('10');
@@ -832,6 +835,7 @@ export function SettingsPage() {
           language,
           defaultTerminal,
           theme,
+          reducedMotionEnabled,
           uiScale: normalizedUiScale,
           autoRefreshMinutes: autoRefreshNum,
           codexAutoRefreshMinutes: codexAutoRefreshNum,
@@ -987,6 +991,7 @@ export function SettingsPage() {
     language,
     defaultTerminal,
     theme,
+    reducedMotionEnabled,
     uiScale,
     opencodeAppPath,
     antigravityAppPath,
@@ -1262,6 +1267,7 @@ export function SettingsPage() {
       setLanguage(normalizeLanguage(config.language));
       setDefaultTerminal(config.default_terminal || 'system');
       setTheme(config.theme);
+      setReducedMotionEnabled(config.reduced_motion_enabled);
       setUiScale(String(config.ui_scale ?? 1));
       setAutoRefresh(String(config.auto_refresh_minutes));
       setCodexAutoRefresh(String(config.codex_auto_refresh_minutes ?? 10));
@@ -2411,6 +2417,34 @@ export function SettingsPage() {
                     <option value="light">{t('settings.general.themeLight')}</option>
                     <option value="dark">{t('settings.general.themeDark')}</option>
                     <option value="system">{t('settings.general.themeSystem')}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="settings-row">
+                <div className="row-label">
+                  <div className="row-title">
+                    {t('settings.general.reducedMotion', '减少动画')}
+                  </div>
+                  <div className="row-desc">
+                    {t(
+                      'settings.general.reducedMotionDesc',
+                      '启用后会减少页面淡入、弹层过渡、阴影和平滑滚动，仅保留最小加载反馈',
+                    )}
+                  </div>
+                </div>
+                <div className="row-control">
+                  <select
+                    className="settings-select"
+                    value={reducedMotionEnabled ? 'true' : 'false'}
+                    onChange={(e) => {
+                      const enabled = e.target.value === 'true';
+                      setReducedMotionEnabled(enabled);
+                      applyReducedMotion(enabled);
+                    }}
+                  >
+                    <option value="false">{t('common.disable', '停用')}</option>
+                    <option value="true">{t('common.enable', '启用')}</option>
                   </select>
                 </div>
               </div>
@@ -6271,7 +6305,7 @@ export function SettingsPage() {
           </div>
         </div>
       )}
-      {showUnlockFireworks && (
+      {showUnlockFireworks && !reducedMotionEnabled && (
         <UnlockFireworksOverlay />
       )}
     </main>

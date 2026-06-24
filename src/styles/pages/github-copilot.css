@@ -3110,3 +3110,18 @@
 .ghcp-instances-content .empty-state .btn {
   margin-top: 8px;
 }
+
+html[data-reduced-motion="true"] .ghcp-account-card,
+html[data-reduced-motion="true"] .claude-accounts-page .codex-account-card.sponsor-api-account,
+html[data-reduced-motion="true"] .claude-accounts-page .ghcp-account-card.sponsor-api-account,
+html[data-reduced-motion="true"] .claude-accounts-page .codex-account-card.sponsor-api-account .codex-api-key-usage-panel {
+  background: var(--bg-secondary) !important;
+}
+
+html[data-reduced-motion="true"] .ghcp-account-card.selected {
+  background: var(--primary-light) !important;
+}
+
+html[data-reduced-motion="true"] .ghcp-account-card.disabled {
+  background: var(--bg-tertiary) !important;
+}
