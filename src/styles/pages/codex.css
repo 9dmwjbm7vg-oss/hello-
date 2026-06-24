@@ -10830,3 +10830,16 @@
     align-items: flex-start;
   }
 }
+
+html[data-reduced-motion="true"] .codex-account-card,
+html[data-reduced-motion="true"] .codex-account-card.new-api-exclusive,
+html[data-reduced-motion="true"] .codex-account-card.api-key-usage-account,
+html[data-reduced-motion="true"] .codex-account-card.sponsor-api-account,
+html[data-reduced-motion="true"] .codex-account-card .codex-api-key-usage-panel,
+html[data-reduced-motion="true"] .codex-overview-selection-bar {
+  background: var(--bg-secondary) !important;
+}
+
+html[data-reduced-motion="true"] .codex-account-card.selected {
+  background: var(--primary-light) !important;
+}

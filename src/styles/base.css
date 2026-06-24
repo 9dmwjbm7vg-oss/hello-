@@ -131,6 +131,8 @@ html[data-theme="dark"] body {
 
 html[data-reduced-motion="true"] {
   --bg-card: var(--bg-secondary);
+  --bg-hover: var(--bg-tertiary);
+  --primary-light: color-mix(in srgb, var(--primary) 12%, var(--bg-secondary));
   --shadow-xs: none;
   --shadow-sm: none;
   --shadow-md: none;
@@ -138,6 +140,10 @@ html[data-reduced-motion="true"] {
   --shadow-xl: none;
 
   scroll-behavior: auto !important;
+}
+
+html[data-reduced-motion="true"] body {
+  background: var(--bg-primary) !important;
 }
 
 html[data-reduced-motion="true"] *,
