@@ -11,6 +11,7 @@ pub mod claude_desktop_gateway;
 pub mod claude_instance;
 pub mod codebuddy_account;
 pub mod codebuddy_cn_account;
+pub mod codebuddy_session;
 pub mod codebuddy_cn_instance;
 pub mod codebuddy_cn_oauth;
 pub mod codebuddy_instance;
