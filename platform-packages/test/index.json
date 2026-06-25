@@ -1,0 +1,2473 @@
+{
+  "version": "1",
+  "packages": [
+    {
+      "id": "antigravity",
+      "platformId": "antigravity",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Antigravity",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances",
+        "wakeup",
+        "verification"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-24",
+          "notes": [
+            "Antigravity page shell, account overview, multi-instance, wakeup, and verification tabs are supplied by the platform package UI runtime.",
+            "Antigravity account, OAuth, quota, switching, multi-instance, runtime, wakeup, and verification commands now execute through the package sidecar adapter; the package no longer declares platform business native boundaries."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "antigravity",
+            "label": "Antigravity",
+            "labelKey": "nav.overview",
+            "iconKey": "antigravity",
+            "page": "overview"
+          }
+        ],
+        "dataPaths": [
+          "accounts.json",
+          "accounts",
+          "groups.json",
+          "display_groups.json",
+          "antigravity_legacy_instances.json",
+          "wakeup_history.json",
+          "wakeup_verification_state.json",
+          "wakeup_verification_history.json"
+        ],
+        "localStorageKeys": [
+          "agtools.antigravity.runtime_target.v1",
+          "agtools.wakeup.enabled",
+          "agtools.wakeup.tasks",
+          "agtools.wakeup.schedule",
+          "agtools.wakeup.official_ls_version_mode",
+          "agtools.accountsOverview.antigravity.*"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 11493238,
+          "sha256": "f968ec2e4d2dace6b155d7397966d67b1bfcd170c8c2515706686bc823182790"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 11945173,
+          "sha256": "602ac0140d9261025390eab4f3184db7237a5589d995b429761aeeafb93da53d"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 22132335,
+          "sha256": "883bdf8a6ed7bfae561ad702d16b4a4d0ca53c55e0a60882a696cf989fc6f189"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 21702580,
+          "sha256": "cc1d8dd2a2d9c51463d6ae51b29e943c17d2f457d5684c381e7b5e1ddcd60948"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 19691881,
+          "sha256": "69de05e17382f67922eee4913df1d01a73812759ceecd93f3a12db86a9bd8da9"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 11493238,
+      "sha256": "f968ec2e4d2dace6b155d7397966d67b1bfcd170c8c2515706686bc823182790",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-antigravity-adapter",
+        "macosEntry": "adapter/macos/cockpit-antigravity-adapter",
+        "windowsEntry": "adapter/windows/cockpit-antigravity-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-antigravity-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.currentId",
+          "accounts.saveSnapshot",
+          "accounts.addRefreshToken",
+          "accounts.setCurrent",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.reorder",
+          "accounts.importOldTools",
+          "accounts.importLocal",
+          "accounts.syncFromExtension",
+          "accounts.importJson",
+          "accounts.importFiles",
+          "accounts.export",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "accounts.updateNotes",
+          "accounts.groups.load",
+          "accounts.groups.save",
+          "accounts.syncCurrentFromClient",
+          "accounts.refreshCurrent",
+          "quota.alertPayload",
+          "switch.inject",
+          "switch.history.load",
+          "switch.history.clear",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.detectLaunchPath",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault",
+          "runtime.restore",
+          "oauth.prepareUrl",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.submitCallbackUrl",
+          "wakeup.fetchAvailableModels",
+          "wakeup.trigger",
+          "wakeup.scheduler.syncState",
+          "wakeup.scheduler.runEnabledTasks",
+          "wakeup.scheduler.confirmTask",
+          "wakeup.scheduler.cancelTask",
+          "wakeup.scheduler.checkTimeouts",
+          "wakeup.runtime.ensureReady",
+          "wakeup.crontab.validate",
+          "wakeup.sharedHistory.load",
+          "wakeup.sharedHistory.add",
+          "wakeup.sharedHistory.clear",
+          "wakeup.sharedScope.cancel",
+          "wakeup.sharedScope.release",
+          "wakeup.setOfficialLsVersionMode",
+          "wakeup.verification.loadState",
+          "wakeup.verification.loadHistory",
+          "wakeup.verification.deleteHistory",
+          "wakeup.verification.runBatch"
+        ]
+      }
+    },
+    {
+      "id": "antigravity_ide",
+      "platformId": "antigravity_ide",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Antigravity IDE",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances",
+        "wakeup",
+        "verification"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-24",
+          "notes": [
+            "Antigravity IDE page shell, account overview, multi-instance, wakeup, and verification tabs are supplied by the platform package UI runtime.",
+            "Antigravity IDE account, OAuth, quota, switching, multi-instance, runtime, wakeup, and verification commands now execute through the package sidecar adapter; the package no longer declares platform business native boundaries."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "antigravity_ide",
+            "label": "Antigravity IDE",
+            "labelKey": "nav.overview",
+            "iconKey": "antigravity_ide",
+            "page": "overview"
+          }
+        ],
+        "dataPaths": [
+          "accounts.json",
+          "accounts",
+          "groups.json",
+          "display_groups.json",
+          "instances.json",
+          "wakeup_history.json",
+          "wakeup_verification_state.json",
+          "wakeup_verification_history.json"
+        ],
+        "localStorageKeys": [
+          "agtools.antigravity.runtime_target.v1",
+          "agtools.wakeup.enabled",
+          "agtools.wakeup.tasks",
+          "agtools.wakeup.schedule",
+          "agtools.wakeup.official_ls_version_mode",
+          "agtools.accountsOverview.antigravity.*"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 11496414,
+          "sha256": "9ce8c9cc8a0e479c1cfa92d37c1904aa8cd9cccc9b68dae45ea76291f0001425"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 11956547,
+          "sha256": "910552aeaa7bab03f291035c6962d66506fd881d5bc31a64abf13d1e757c4305"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 22137730,
+          "sha256": "9a31201a158f986a1181029b629b46ea21740af676b731f0734d112b10475e83"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 21711389,
+          "sha256": "35a79540181d0f1205ae5d68046af26223b19be90ee83b3ec9bb959a22ef323b"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 19691952,
+          "sha256": "8510c112729442c63e9e18843f8b84c7a9ea40202d0ce3ceb3b89a237fa99967"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 11496414,
+      "sha256": "9ce8c9cc8a0e479c1cfa92d37c1904aa8cd9cccc9b68dae45ea76291f0001425",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-antigravity-ide-adapter",
+        "macosEntry": "adapter/macos/cockpit-antigravity-ide-adapter",
+        "windowsEntry": "adapter/windows/cockpit-antigravity-ide-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-antigravity-ide-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.currentId",
+          "accounts.saveSnapshot",
+          "accounts.addRefreshToken",
+          "accounts.setCurrent",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.reorder",
+          "accounts.importOldTools",
+          "accounts.importLocal",
+          "accounts.syncFromExtension",
+          "accounts.importJson",
+          "accounts.importFiles",
+          "accounts.export",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "accounts.updateNotes",
+          "accounts.groups.load",
+          "accounts.groups.save",
+          "accounts.syncCurrentFromClient",
+          "accounts.refreshCurrent",
+          "quota.alertPayload",
+          "switch.inject",
+          "switch.history.load",
+          "switch.history.clear",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.detectLaunchPath",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault",
+          "runtime.restore",
+          "oauth.prepareUrl",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.submitCallbackUrl",
+          "wakeup.fetchAvailableModels",
+          "wakeup.trigger",
+          "wakeup.scheduler.syncState",
+          "wakeup.scheduler.runEnabledTasks",
+          "wakeup.scheduler.confirmTask",
+          "wakeup.scheduler.cancelTask",
+          "wakeup.scheduler.checkTimeouts",
+          "wakeup.runtime.ensureReady",
+          "wakeup.crontab.validate",
+          "wakeup.sharedHistory.load",
+          "wakeup.sharedHistory.add",
+          "wakeup.sharedHistory.clear",
+          "wakeup.sharedScope.cancel",
+          "wakeup.sharedScope.release",
+          "wakeup.setOfficialLsVersionMode",
+          "wakeup.verification.loadState",
+          "wakeup.verification.loadHistory",
+          "wakeup.verification.deleteHistory",
+          "wakeup.verification.runBatch"
+        ]
+      }
+    },
+    {
+      "id": "claude_manager",
+      "platformId": "claude_manager",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Claude",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-claude-adapter",
+        "macosEntry": "adapter/macos/cockpit-claude-adapter",
+        "windowsEntry": "adapter/windows/cockpit-claude-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-claude-adapter",
+        "methods": [
+          "health.check",
+          "adapter.shutdown",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importApiKey",
+          "accounts.importDesktopGateway",
+          "accounts.updateDesktopGateway",
+          "accounts.importCliLocal",
+          "accounts.export",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "accounts.updatePlan",
+          "accounts.updateNote",
+          "accounts.indexPath",
+          "gateway.listModels",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "desktopLogin.start",
+          "desktopLogin.complete",
+          "desktopLogin.cancel",
+          "desktopLogin.openVerificationWindow",
+          "cli.getLaunchCommand",
+          "cli.executeLaunchCommand",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.openWindow",
+          "instance.closeAll",
+          "instance.getLaunchCommand",
+          "instance.executeLaunchCommand",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault",
+          "switch.inject",
+          "runtime.detectLaunchPath",
+          "runtime.scanLaunchTargets"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "desktop",
+        "cli",
+        "gateway",
+        "oauth",
+        "quota",
+        "runtime",
+        "instances"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "Claude account overview, Claude CLI, Gateway, OAuth, quota, Desktop runtime, and multi-instance tabs are supplied by the Claude platform package UI runtime and sidecar adapter.",
+            "Claude keeps nativeBoundaries empty; Core Shell only retains package lifecycle, runtime gate, adapter runner, event bridge, and system window/open capabilities."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "claude_manager",
+            "label": "Claude",
+            "labelKey": "nav.claude",
+            "iconKey": "claude",
+            "page": "claude"
+          }
+        ],
+        "dataPaths": [
+          "claude_accounts.json",
+          "claude_accounts",
+          "claude_instances.json",
+          "claude_oauth_pending.json",
+          "claude_desktop_login_pending.json",
+          "claude_desktop_profiles",
+          "claude_desktop_login",
+          "claude_desktop_backups",
+          "claude_code_settings_managed_env_keys.json"
+        ],
+        "localStorageKeys": [
+          "agtools.claude.accounts.cache.v2",
+          "agtools.claude.current_account_id",
+          "agtools.claude.instances.cache",
+          "agtools.claude.flow_notice_collapsed",
+          "agtools.claude.accounts_view_mode",
+          "agtools.claude.apiKeyUsage.cache.v1",
+          "agtools.claude.cli.last_working_dir"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 7795999,
+          "sha256": "34c2676e3d6b98a957d581e843bf5ab129db7acb4477137fe79fd9c11dc2a0da"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 8185352,
+          "sha256": "6dadc396ada3d9acf30dd2d9afdfdd0c70e4d179dcb0c2d72452b47183252dcf"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 14338621,
+          "sha256": "8d0f5cf9a9a77c4efe5c3823a73df8e37b77270220e11d6714d991e99752955c"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 13899568,
+          "sha256": "b5bb0cfd2c39e1dcc2d95ee1cbacee53b02fbfbee61ba25c38891fe5a33692a5"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 13835552,
+          "sha256": "f608e7ec342047a81e95b8e97f7a5581c69bb4dd88e5b7cf7768a2404e43807e"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 7795999,
+      "sha256": "34c2676e3d6b98a957d581e843bf5ab129db7acb4477137fe79fd9c11dc2a0da"
+    },
+    {
+      "id": "zed",
+      "platformId": "zed",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Zed",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-zed-adapter",
+        "macosEntry": "adapter/macos/cockpit-zed-adapter",
+        "windowsEntry": "adapter/windows/cockpit-zed-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-zed-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.export",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.peek",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.submitCallbackUrl",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "switch.logoutCurrent",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 6118155,
+          "sha256": "d7ff100f52683d44ec36817f5fae80cfe0f4ddad13d21d0635514fc7323fa124"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6445887,
+          "sha256": "86353a5ea8e62fb81021d840c0a1789728321d3c58bd59336ff8b88fbfd91534"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11652261,
+          "sha256": "0f94a015826cdd9c67980e938ad705265e5eb968e23364404d1c37b91efea4cd"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11181739,
+          "sha256": "56ca3b83eae3198798c21d790983ae096c053364547d17485bb56b31c977b20f"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 11034068,
+          "sha256": "8fccd031f4dd000858f2cd06076064200d4ec559905e6a0a863b0a4f64663817"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 6118155,
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-22",
+          "notes": [
+            "Zed account overview, tabs, runtime controls, and page interactions are now supplied by the Zed platform package UI runtime.",
+            "Core Shell keeps the platform package lifecycle controls while Zed page UI changes can ship through Zed package updates."
+          ]
+        },
+        {
+          "version": "0.26.6",
+          "date": "2026-06-22",
+          "notes": [
+            "Zed platform package uses a sidecar adapter boundary for accounts, OAuth, switching, quota, and runtime commands.",
+            "Platform package lifecycle supports independent install, update, uninstall, size display, and runtime readiness checks."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "zed",
+            "label": "Zed",
+            "labelKey": "nav.zed",
+            "iconKey": "zed",
+            "page": "zed"
+          }
+        ],
+        "dataPaths": [
+          "zed_accounts.json",
+          "zed_accounts"
+        ],
+        "localStorageKeys": [
+          "agtools.zed.accounts.cache",
+          "agtools.zed.current_account_id",
+          "agtools.zed.flow_notice_collapsed"
+        ],
+        "nativeBoundaries": []
+      },
+      "sha256": "d7ff100f52683d44ec36817f5fae80cfe0f4ddad13d21d0635514fc7323fa124"
+    },
+    {
+      "id": "kiro",
+      "platformId": "kiro",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Kiro",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-kiro-adapter",
+        "macosEntry": "adapter/macos/cockpit-kiro-adapter",
+        "windowsEntry": "adapter/windows/cockpit-kiro-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-kiro-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.keepaliveDue",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.submitCallbackUrl",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.detectLaunchPath",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 6213206,
+          "sha256": "be2b68abd7dc2860ca894cb3574078202ea55cea60f31c30b0b5b3499a785e99"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6543727,
+          "sha256": "296e5d9c3a9adea296eb82c077e739d4b1dd98deae07ccafa7344f692217e55f"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 12016533,
+          "sha256": "9e299c90c7f260af63fb70e63a062c3205f1d5b840d6d8b0f5f5d0aa70048fd1"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11538765,
+          "sha256": "97147721190d59acfc41e5ace5e1b31e129b182fd029a227e0f74e59548ef0e4"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 11349772,
+          "sha256": "da0a8d9317ab1e1966a24114b95eda69da248313a490d72106831c058dbedd6d"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 6213206,
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "Kiro account overview, multi-instance tabs, OAuth, switching, quota refresh, and page interactions are now supplied by the Kiro platform package.",
+            "Core Shell keeps only Kiro platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "kiro",
+            "label": "Kiro",
+            "labelKey": "nav.kiro",
+            "iconKey": "kiro",
+            "page": "kiro"
+          }
+        ],
+        "dataPaths": [
+          "kiro_accounts.json",
+          "kiro_accounts",
+          "kiro_instances.json"
+        ],
+        "localStorageKeys": [
+          "agtools.kiro.accounts.cache",
+          "agtools.kiro.current_account_id",
+          "agtools.kiro.flow_notice_collapsed",
+          "agtools.kiro.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "sha256": "be2b68abd7dc2860ca894cb3574078202ea55cea60f31c30b0b5b3499a785e99"
+    },
+    {
+      "id": "github-copilot",
+      "platformId": "github-copilot",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "GitHub Copilot",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-github-copilot-adapter",
+        "macosEntry": "adapter/macos/cockpit-github-copilot-adapter",
+        "windowsEntry": "adapter/windows/cockpit-github-copilot-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-github-copilot-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 6101834,
+          "sha256": "53b2978e6fe7a0273593a68c2e3e6e87772f01aed03103b051b7d428532089b2"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6432622,
+          "sha256": "4ab2722a13edfa200973ea47fe4e411010b7647d0719ca450e8253ce0231e80b"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11781893,
+          "sha256": "ced0c8aafd499195b2237330dd986ebf7e301b196426ca4b55cb3fa55eee5b02"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11298339,
+          "sha256": "3e2e847477d820856102023b050dc2244759341fc89fd57acbc1c50426abea1d"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 11125551,
+          "sha256": "b430538e270b9a4998a0bdd2e366658b3b2ebc9ee6fcf3cca6b35d4484c8f734"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 6101834,
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "GitHub Copilot account overview, VS Code switching, OAuth, quota refresh, OpenCode sync, and multi-instance tabs are now supplied by the GitHub Copilot platform package.",
+            "Core Shell keeps only GitHub Copilot platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "github-copilot",
+            "label": "GitHub Copilot",
+            "labelKey": "nav.githubCopilot",
+            "iconKey": "github-copilot",
+            "page": "github-copilot"
+          }
+        ],
+        "dataPaths": [
+          "github_copilot_accounts.json",
+          "github_copilot_accounts",
+          "github_copilot_instances.json"
+        ],
+        "localStorageKeys": [
+          "agtools.github_copilot.accounts.cache",
+          "agtools.github_copilot.current_account_id",
+          "agtools.github_copilot.flow_notice_collapsed",
+          "agtools.github_copilot.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "sha256": "53b2978e6fe7a0273593a68c2e3e6e87772f01aed03103b051b7d428532089b2"
+    },
+    {
+      "id": "windsurf",
+      "platformId": "windsurf",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Windsurf",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-windsurf-adapter",
+        "macosEntry": "adapter/macos/cockpit-windsurf-adapter",
+        "windowsEntry": "adapter/windows/cockpit-windsurf-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-windsurf-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.addPassword",
+          "accounts.addPasswordBatch",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.submitCallbackUrl",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "switch.injectDefaultProfile",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.detectLaunchPath",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 6194446,
+          "sha256": "f537ed4ad1c42b61b13a1b39070978598f33aa10e4d40591f0128222bf815d7d"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6522513,
+          "sha256": "b82e43ce2d164134ddd2f2686fd1dc5eccac059c13e4f0c2ef13162f33c9b06c"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11967312,
+          "sha256": "42c7b5eed43ac31eed2fc7a2d001ad17a19d01fc20b0eaa19536a9c4c5f2bea1"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11487030,
+          "sha256": "8fb679668dccbf87be8408f25cb84000372d9f51b2c09b353d10e613a2d76d03"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 11312723,
+          "sha256": "c470b40c28adb16f83da8d3e7caae22ce7d6f43ded6b91ddc39879778960cd1b"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 6194446,
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances",
+        "passwordLogin"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "Windsurf account overview, multi-instance tabs, OAuth, token import, password login, VS Code switching, quota refresh, and page interactions are now supplied by the Windsurf platform package.",
+            "Core Shell keeps only Windsurf platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "windsurf",
+            "label": "Windsurf",
+            "labelKey": "nav.windsurf",
+            "iconKey": "windsurf",
+            "page": "windsurf"
+          }
+        ],
+        "dataPaths": [
+          "windsurf_accounts.json",
+          "windsurf_accounts",
+          "windsurf_instances.json"
+        ],
+        "localStorageKeys": [
+          "agtools.windsurf.accounts.cache",
+          "agtools.windsurf.current_account_id",
+          "agtools.windsurf.flow_notice_collapsed",
+          "agtools.windsurf.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "sha256": "f537ed4ad1c42b61b13a1b39070978598f33aa10e4d40591f0128222bf815d7d"
+    },
+    {
+      "id": "cursor",
+      "platformId": "cursor",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Cursor",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-cursor-adapter",
+        "macosEntry": "adapter/macos/cockpit-cursor-adapter",
+        "windowsEntry": "adapter/windows/cockpit-cursor-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-cursor-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "switch.inject",
+          "switch.injectDefaultProfile",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.detectLaunchPath",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "Cursor account overview, multi-instance tabs, OAuth, token import, switching, quota refresh, and page interactions are now supplied by the Cursor platform package.",
+            "Core Shell keeps only Cursor platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "cursor",
+            "label": "Cursor",
+            "labelKey": "nav.cursor",
+            "iconKey": "cursor",
+            "page": "cursor"
+          }
+        ],
+        "dataPaths": [
+          "cursor_accounts.json",
+          "cursor_accounts",
+          "cursor_instances.json"
+        ],
+        "localStorageKeys": [
+          "agtools.cursor.accounts.cache",
+          "agtools.cursor.current_account_id",
+          "agtools.cursor.flow_notice_collapsed",
+          "agtools.cursor.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 6145912,
+          "sha256": "7c2b6b28b7ba6147446b5c55178371c822e2081d46dad7e82b3c10b6a1abc008"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6469697,
+          "sha256": "6eaa078ff51d2ae44ab656a28466b1206d576e213fa9022397a583e44c53cb71"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11699950,
+          "sha256": "6080547bdee1a882af7b8f887757ccda55318f52b8086659cbfcc5d907c6544a"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11218446,
+          "sha256": "dca9f1634eb1745ddd5e0a0e9536f5182b083da1a7d6d495e7da4dc53a47030c"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 11054243,
+          "sha256": "93634b985d24850c40c1c19859a49fdc3f586849777f2611429945507a762102"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 6145912,
+      "sha256": "7c2b6b28b7ba6147446b5c55178371c822e2081d46dad7e82b3c10b6a1abc008"
+    },
+    {
+      "id": "gemini",
+      "platformId": "gemini",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Gemini Cli",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-gemini-adapter",
+        "macosEntry": "adapter/macos/cockpit-gemini-adapter",
+        "windowsEntry": "adapter/windows/cockpit-gemini-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-gemini-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.submitCallbackUrl",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "switch.injectDefaultProfile",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "instance.getLaunchCommand",
+          "instance.executeLaunchCommand",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "Gemini Cli account overview, multi-instance tabs, OAuth, token import, switching, quota refresh, launch commands, and page interactions are now supplied by the Gemini platform package.",
+            "Core Shell keeps only Gemini platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "gemini",
+            "label": "Gemini Cli",
+            "labelKey": "nav.gemini",
+            "iconKey": "gemini",
+            "page": "gemini"
+          }
+        ],
+        "dataPaths": [
+          "gemini_accounts.json",
+          "gemini_accounts",
+          "gemini_instances.json",
+          "gemini_oauth_pending.json"
+        ],
+        "localStorageKeys": [
+          "agtools.gemini.accounts.cache",
+          "agtools.gemini.current_account_id",
+          "agtools.gemini.flow_notice_collapsed",
+          "agtools.gemini.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 6100713,
+          "sha256": "8f0556d0eb5183a9cbb2372d3c580fb275695dbf1dd9e5fdaaa297db8f5a12ea"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6412222,
+          "sha256": "4d4c92be9e6d203f4941d2778f6793aee60977ea97e95f88de2dc8686c886300"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11663371,
+          "sha256": "d2174bb887fc216c756ba144bcfd453c3dc32d0b2cb4ba21cf499771fe7a9c5a"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11176663,
+          "sha256": "c749fdf6484c8a08e89a355602e265519ead0ef39c7027961ad191dd15569277"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 11015599,
+          "sha256": "8a8a032aabbfc7456db20597e93ea38e7a9226ba8b1b976308b10f52c6912fef"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 6100713,
+      "sha256": "8f0556d0eb5183a9cbb2372d3c580fb275695dbf1dd9e5fdaaa297db8f5a12ea"
+    },
+    {
+      "id": "trae",
+      "platformId": "trae",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Trae",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-trae-adapter",
+        "macosEntry": "adapter/macos/cockpit-trae-adapter",
+        "windowsEntry": "adapter/windows/cockpit-trae-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-trae-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.shouldRefreshToken",
+          "accounts.checkLogin",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.submitCallbackUrl",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "switch.injectDefaultProfile",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "Trae account overview, multi-instance tabs, OAuth, token import, switching, quota refresh, launch commands, and page interactions are now supplied by the Trae platform package.",
+            "Core Shell keeps only Trae platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "trae",
+            "label": "Trae",
+            "labelKey": "nav.trae",
+            "iconKey": "trae",
+            "page": "trae"
+          }
+        ],
+        "dataPaths": [
+          "trae_accounts.json",
+          "trae_accounts",
+          "trae_instances.json",
+          "trae_oauth_pending.json"
+        ],
+        "localStorageKeys": [
+          "agtools.trae.accounts.cache",
+          "agtools.trae.current_account_id",
+          "agtools.trae.flow_notice_collapsed",
+          "agtools.trae.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 6353438,
+          "sha256": "0521e1c0706850d750557ffedb3e2f411db763be8a85b999c21f79209731a04b"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6696677,
+          "sha256": "e6d665e34211fbbf17ab5952ec9a2315f1708edbfb1fc433fbd834a3ad1d6ad0"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 12324687,
+          "sha256": "0a6015aec4537f8ee92431cd869676855e101d7dfbe21e2ed9b6bdc57fa45abd"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11843489,
+          "sha256": "f38253ea4a52519e315592967ba5ff2ad6f92dedbccf6d357c33e82729a15a11"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 11511077,
+          "sha256": "7cfe00d25d7f4993d35b8f71604c98dcd434c8a4896546ba04dad924717efe1b"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 6353438,
+      "sha256": "0521e1c0706850d750557ffedb3e2f411db763be8a85b999c21f79209731a04b"
+    },
+    {
+      "id": "qoder",
+      "platformId": "qoder",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Qoder",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-qoder-adapter",
+        "macosEntry": "adapter/macos/cockpit-qoder-adapter",
+        "windowsEntry": "adapter/windows/cockpit-qoder-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-qoder-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.peek",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "switch.injectDefaultProfile",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 5976817,
+          "sha256": "43270928087923d782acb907bfe0af770f852c7b1532685a0657e756d4d1760e"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6298446,
+          "sha256": "2e449fd786dc99b79f4665b7fe3c0fd62873bd20c0e729604a8c906e0d124d5e"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11528688,
+          "sha256": "790338b3ad75d687f60c3fc365a23d795ebfa63c8cd0bf622d5a16bb18710032"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11046912,
+          "sha256": "2ca629930123776723e254aaf95796b0dd0aaf266864fb95075e6b64e8b50f02"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 10880634,
+          "sha256": "76dd9437e2e0dae353e7fe39e477808317b624ede8e6366acb5c69f526562bbb"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 5976817,
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "switch",
+        "quota",
+        "runtime",
+        "instances"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "Qoder account overview, multi-instance tabs, OAuth, switching, quota refresh, launch commands, and page interactions are now supplied by the Qoder platform package.",
+            "Core Shell keeps only Qoder platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "qoder",
+            "label": "Qoder",
+            "labelKey": "nav.qoder",
+            "iconKey": "qoder",
+            "page": "qoder"
+          }
+        ],
+        "dataPaths": [
+          "qoder_accounts.json",
+          "qoder_accounts",
+          "qoder_instances.json"
+        ],
+        "localStorageKeys": [
+          "agtools.qoder.accounts.cache",
+          "agtools.qoder.current_account_id",
+          "agtools.qoder.flow_notice_collapsed",
+          "agtools.qoder.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "sha256": "43270928087923d782acb907bfe0af770f852c7b1532685a0657e756d4d1760e"
+    },
+    {
+      "id": "codebuddy",
+      "platformId": "codebuddy",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "CodeBuddy",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-codebuddy-adapter",
+        "macosEntry": "adapter/macos/cockpit-codebuddy-adapter",
+        "windowsEntry": "adapter/windows/cockpit-codebuddy-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-codebuddy-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "switch.injectDefaultProfile",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "tokenImport",
+        "localImport",
+        "switch",
+        "quota",
+        "runtime",
+        "instances"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "CodeBuddy account overview, multi-instance tabs, OAuth, token import, local import, switching, quota refresh, launch commands, and page interactions are now supplied by the CodeBuddy platform package.",
+            "Core Shell keeps only CodeBuddy platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "codebuddy",
+            "label": "CodeBuddy",
+            "labelKey": "nav.codebuddy",
+            "iconKey": "codebuddy",
+            "page": "codebuddy"
+          }
+        ],
+        "dataPaths": [
+          "codebuddy_accounts.json",
+          "codebuddy_accounts",
+          "codebuddy_instances.json"
+        ],
+        "localStorageKeys": [
+          "agtools.codebuddy.accounts.cache",
+          "agtools.codebuddy.current_account_id",
+          "agtools.codebuddy.flow_notice_collapsed",
+          "agtools.codebuddy.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 5952888,
+          "sha256": "021cb4cf20caeeab0a7999f7978dabb4a2709477e64142e034d7c7201f3f22a5"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6281955,
+          "sha256": "de0c0487defe8b9e7b2f5d02f5105d0338864b3fc52b65e073185031f1d6e070"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11482622,
+          "sha256": "92c132a829f5cf6a8f9f0ef2e92b68065229fc758771527f4e9db1ad814b0ec5"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 10990024,
+          "sha256": "774fb590a0e75f821546c8c2526620a2b80f39813fcf7c332592f0933f0140f1"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 10837797,
+          "sha256": "cbaecb5853706c76202f538dbaa36af0b701e36e7972f9a7eb5a2eb3b9b48b49"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 5952888,
+      "sha256": "021cb4cf20caeeab0a7999f7978dabb4a2709477e64142e034d7c7201f3f22a5"
+    },
+    {
+      "id": "codebuddy_cn",
+      "platformId": "codebuddy_cn",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "CodeBuddy CN",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-codebuddy-cn-adapter",
+        "macosEntry": "adapter/macos/cockpit-codebuddy-cn-adapter",
+        "windowsEntry": "adapter/windows/cockpit-codebuddy-cn-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-codebuddy-cn-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.syncToWorkbuddy",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "switch.injectDefaultProfile",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "tokenImport",
+        "localImport",
+        "switch",
+        "quota",
+        "runtime",
+        "instances",
+        "sync"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "CodeBuddy CN account overview, multi-instance tabs, OAuth, token import, local import, switching, quota refresh, WorkBuddy sync, launch commands, and page interactions are now supplied by the CodeBuddy CN platform package.",
+            "Core Shell keeps only CodeBuddy CN platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "codebuddy_cn",
+            "label": "CodeBuddy CN",
+            "labelKey": "nav.codebuddyCn",
+            "iconKey": "codebuddy_cn",
+            "page": "codebuddy-cn"
+          }
+        ],
+        "dataPaths": [
+          "codebuddy_cn_accounts.json",
+          "codebuddy_cn_accounts",
+          "codebuddy_cn_instances.json"
+        ],
+        "localStorageKeys": [
+          "agtools.codebuddycn.accounts.cache",
+          "agtools.codebuddycn.current_account_id",
+          "agtools.codebuddycn.flow_notice_collapsed",
+          "agtools.codebuddycn.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 6003750,
+          "sha256": "f9646d157eb959948ef56662d97b5a969910aca5d29db29409d9c75d6d0f1405"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6344803,
+          "sha256": "0465fbfd383a5c9c1bf548b3ae4b1a1bacd9882be389085845076784869ac55c"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11591745,
+          "sha256": "90471cab34f6ad5fe83a403fba5804e296baacd19c314c5dcf25dbc9af4f4f1b"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11104201,
+          "sha256": "e65da97fb0c8e16380f798da36f3928180aca64741f250a78ac61c15921f9fc4"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 10958928,
+          "sha256": "b546a41d82044b450440781428946e740202381f787c699ecb21781c44cbc662"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 6003750,
+      "sha256": "f9646d157eb959948ef56662d97b5a969910aca5d29db29409d9c75d6d0f1405"
+    },
+    {
+      "id": "workbuddy",
+      "platformId": "workbuddy",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "WorkBuddy",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-workbuddy-adapter",
+        "macosEntry": "adapter/macos/cockpit-workbuddy-adapter",
+        "windowsEntry": "adapter/windows/cockpit-workbuddy-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-workbuddy-adapter",
+        "methods": [
+          "health.check",
+          "accounts.list",
+          "accounts.current",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.importJson",
+          "accounts.importLocal",
+          "accounts.addToken",
+          "accounts.export",
+          "accounts.indexPath",
+          "accounts.refresh",
+          "accounts.refreshAll",
+          "accounts.syncToCodebuddyCn",
+          "accounts.updateTags",
+          "quota.alertPayload",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.restorePendingListener",
+          "switch.inject",
+          "switch.injectDefaultProfile",
+          "checkin.status",
+          "checkin.perform",
+          "instances.store.get",
+          "instances.store.replace",
+          "instance.getDefaults",
+          "instance.list",
+          "instance.create",
+          "instance.update",
+          "instance.delete",
+          "instance.start",
+          "instance.stop",
+          "instance.closeAll",
+          "instance.openWindow",
+          "runtime.status",
+          "runtime.startDefault",
+          "runtime.stopDefault",
+          "runtime.restartDefault",
+          "runtime.focusDefault"
+        ]
+      },
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "tokenImport",
+        "localImport",
+        "switch",
+        "quota",
+        "runtime",
+        "instances",
+        "checkin",
+        "sync"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "WorkBuddy account overview, multi-instance tabs, OAuth, token import, local import, switching, quota refresh, check-in, CodeBuddy CN sync, launch commands, and page interactions are now supplied by the WorkBuddy platform package.",
+            "Core Shell keeps only WorkBuddy platform lifecycle controls, runtime gate, Host API, and adapter runner."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "workbuddy",
+            "label": "WorkBuddy",
+            "labelKey": "nav.workbuddy",
+            "iconKey": "workbuddy",
+            "page": "workbuddy"
+          }
+        ],
+        "dataPaths": [
+          "workbuddy_accounts.json",
+          "workbuddy_accounts",
+          "workbuddy_instances.json"
+        ],
+        "localStorageKeys": [
+          "agtools.workbuddy.accounts.cache",
+          "agtools.workbuddy.current_account_id",
+          "agtools.workbuddy.flow_notice_collapsed",
+          "agtools.workbuddy.instances.cache"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 5991472,
+          "sha256": "0b29be52477d70ee88294d4efed1e9a26cabf95ec4cf354437330091c538dc26"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 6324663,
+          "sha256": "cfa16739583b7b888fa95ae4d72ccffeed3d6ad7059ee23566e5aa20039ec77d"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 11576294,
+          "sha256": "2764aa6d265dd1df295574019211fa8c402ae72dd6e7e325e510c126916ecdad"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 11095786,
+          "sha256": "c9b1d4580b04528ea6be28119615c63e580bc957f7b0a638557503b56712b881"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 10951688,
+          "sha256": "c459ee09bfd890a1fd3f431be64eb707d6a4e9c2f9a2a8bf213cc9fe104c6731"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 5991472,
+      "sha256": "0b29be52477d70ee88294d4efed1e9a26cabf95ec4cf354437330091c538dc26"
+    },
+    {
+      "id": "codex",
+      "platformId": "codex",
+      "version": "0.26.7",
+      "apiVersion": 1,
+      "minCoreVersion": "0.26.5",
+      "displayName": "Codex",
+      "entry": "runtime/index.json",
+      "packageMode": "hotUpdate",
+      "installKind": "sidecarAdapter",
+      "ui": {
+        "protocol": "react-remote-esm-v1",
+        "entry": "ui/remoteEntry.js",
+        "style": "ui/style.css",
+        "exports": [
+          "mount",
+          "unmount"
+        ]
+      },
+      "capabilities": [
+        "accounts",
+        "oauth",
+        "quota",
+        "apiService",
+        "localAccess",
+        "modelProviders",
+        "wakeup",
+        "sessions",
+        "threadSync",
+        "runtime",
+        "instances",
+        "cli"
+      ],
+      "changelog": [
+        {
+          "version": "0.26.7",
+          "date": "2026-06-23",
+          "notes": [
+            "Codex account overview, model providers, API service, local gateway, wakeup tasks, sessions, thread sync, and multi-instance tabs are supplied by the Codex platform package UI runtime and sidecar adapter.",
+            "Codex keeps nativeBoundaries empty; Core Shell only retains package lifecycle, runtime gate, adapter runner, event bridge, and system window/open capabilities."
+          ]
+        }
+      ],
+      "contributions": {
+        "platforms": [
+          {
+            "id": "codex",
+            "label": "Codex",
+            "labelKey": "nav.codex",
+            "iconKey": "codex",
+            "page": "codex"
+          }
+        ],
+        "dataPaths": [
+          "codex_accounts.json",
+          "codex_accounts",
+          "codex_instances.json",
+          "codex_account_groups.json",
+          "codex_model_providers.json",
+          "codex_local_access.json",
+          "codex_local_access_stats.json",
+          "codex_local_access_takeover_backups.json",
+          "codex_provider_gateway_sidecars",
+          "codex_wakeup_tasks.json",
+          "codex_wakeup_history.json",
+          "codex_wakeup_runtime_config.json",
+          "codex_wakeup_managed_homes",
+          "codex_session_trash",
+          ".codex-global-state.json"
+        ],
+        "localStorageKeys": [
+          "agtools.codex.accounts.cache",
+          "agtools.codex.accounts.current",
+          "agtools.codex.accounts_view_mode",
+          "agtools.codex.accounts.overview_layout_mode",
+          "agtools.codex.accounts.custom_sort_order.v1",
+          "agtools.codex.accounts.custom_sort_active.v1",
+          "agtools.codex.accounts.filter.Codex",
+          "agtools.codex.apiKeyUsage.cache.v1",
+          "agtools.codex.local_access_entry_expanded.v1",
+          "agtools.codex.local_access_address_kind.v1",
+          "agtools.codex.api_service.gateway_guide.dismissed.v1",
+          "agtools.codex.modelProviders.usage.cache.v1",
+          "agtools.codex.modelProviders.custom_sort_order.v1",
+          "agtools.codex.modelProviders.custom_sort_active.v1",
+          "agtools.codex.wakeup.model_selection",
+          "agtools.codex.instances.cache",
+          "agtools.codex.instances.sort_field",
+          "agtools.codex.instances.sort_direction"
+        ],
+        "nativeBoundaries": []
+      },
+      "artifacts": [
+        {
+          "os": "macos",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-macos-aarch64.zip",
+          "downloadSizeBytes": 21704970,
+          "sha256": "afb6ae2e1a579ce38add4b41d1d35d4be0f1683d7018a0eef97c65e278f65b13"
+        },
+        {
+          "os": "macos",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-macos-x86_64.zip",
+          "downloadSizeBytes": 23011982,
+          "sha256": "470464e4512206a0229d5ee3073f600149cf0afc0ef6ebfb353df706847a8c63"
+        },
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-linux-x86_64.zip",
+          "downloadSizeBytes": 43008991,
+          "sha256": "f43c5c10990b7912721a161b0dba3c44059930626e2768a6762e67b56299cc3b"
+        },
+        {
+          "os": "linux",
+          "arch": "aarch64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-linux-aarch64.zip",
+          "downloadSizeBytes": 41810317,
+          "sha256": "2bb9b0509af6379a7e6f6c531db35dee0ebc9af6d06cbbdc7775f0eff6e567b5"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-windows-x86_64.zip",
+          "downloadSizeBytes": 40808484,
+          "sha256": "62ad91e9daa736c73160d29454cd2504f5d07e3059c1d5bc73cd31431af5f679"
+        }
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-macos-aarch64.zip",
+      "downloadSizeBytes": 21704970,
+      "sha256": "afb6ae2e1a579ce38add4b41d1d35d4be0f1683d7018a0eef97c65e278f65b13",
+      "adapter": {
+        "protocol": "http-json-v1",
+        "entry": "adapter/macos/cockpit-codex-adapter",
+        "macosEntry": "adapter/macos/cockpit-codex-adapter",
+        "windowsEntry": "adapter/windows/cockpit-codex-adapter.exe",
+        "linuxEntry": "adapter/linux/cockpit-codex-adapter",
+        "methods": [
+          "health.check",
+          "adapter.shutdown",
+          "runtime.restore",
+          "runtime.shutdownForAppExit",
+          "accounts.list",
+          "accounts.current",
+          "accounts.keepaliveDue",
+          "accounts.pickAutoSwitchTarget",
+          "switch.account",
+          "accounts.delete",
+          "accounts.deleteMany",
+          "accounts.addToken",
+          "accounts.addApiKey",
+          "accounts.updateName",
+          "accounts.updateApiKeyCredentials",
+          "accounts.updateTags",
+          "accounts.updateNote",
+          "accounts.loadGroups",
+          "accounts.saveGroups",
+          "accounts.importFromLocal",
+          "accounts.importFromJson",
+          "accounts.importFromFiles",
+          "accounts.batchImport.startFromFiles",
+          "accounts.batchImport.cancel",
+          "accounts.batchImport.resume",
+          "accounts.batchImport.preview",
+          "accounts.batchImport.confirm",
+          "accounts.refreshProfile",
+          "accounts.export",
+          "quota.refresh",
+          "quota.refreshCurrent",
+          "quota.refreshAll",
+          "quota.resetCredits",
+          "quota.consumeResetCredit",
+          "quota.referralInviteEligibility",
+          "quota.referralEligibilityRules",
+          "quota.sendReferralInvites",
+          "quota.refreshSubscriptionInfo",
+          "quota.alertPayload",
+          "accounts.updateApiKeyBoundOAuthAccount",
+          "accounts.refreshApiKeyUsage",
+          "oauth.isPortInUse",
+          "oauth.closePortProcess",
+          "oauth.start",
+          "oauth.complete",
+          "oauth.cancel",
+          "oauth.submitCallbackUrl",
+          "oauth.restorePendingListener",
+          "localAccess.updateBoundOAuthAccount",
+          "config.path",
+          "config.quick.get",
+          "config.quick.save",
+          "config.appSpeed.get",
+          "config.appSpeed.save",
+          "config.apiServiceAppSpeed.get",
+          "config.apiServiceAppSpeed.save",
+          "accounts.updateAppSpeed",
+          "modelProviders.load",
+          "modelProviders.save",
+          "modelProviders.chatTestBatch",
+          "localAccess.getState",
+          "localAccess.rotateApiKey",
+          "localAccess.clearStats",
+          "localAccess.prepareRestart",
+          "localAccess.killPort",
+          "localAccess.removeAccount",
+          "localAccess.createApiKey",
+          "localAccess.rotateNamedApiKey",
+          "localAccess.deleteApiKey",
+          "localAccess.setEnabled",
+          "localAccess.activate",
+          "localAccess.saveAccounts",
+          "localAccess.updatePort",
+          "localAccess.updateRoutingStrategy",
+          "localAccess.updateCustomRouting",
+          "localAccess.updateAccountModelRules",
+          "localAccess.updateModelRules",
+          "localAccess.updateModelPricings",
+          "localAccess.updateRoutingOptions",
+          "localAccess.updateTimeouts",
+          "localAccess.updateTimeoutPresets",
+          "localAccess.updateUpstreamProxyConfig",
+          "localAccess.updateGatewayMode",
+          "localAccess.updateDebugLogs",
+          "localAccess.updateAccessScope",
+          "localAccess.updateClientBaseUrlHost",
+          "localAccess.updateImageGenerationMode",
+          "localAccess.updateApiKey",
+          "localAccess.queryRequestLogs",
+          "localAccess.test",
+          "localAccess.chatTest",
+          "localAccess.chatTestStream",
+          "wakeup.fetchAvailableModels",
+          "wakeup.runtime.ensureReady",
+          "wakeup.crontab.validate",
+          "wakeup.sharedHistory.load",
+          "wakeup.sharedHistory.add",
+          "wakeup.sharedHistory.clear",
+          "wakeup.sharedScope.cancel",
+          "wakeup.sharedScope.release",
+          "wakeup.setOfficialLsVersionMode",
+          "wakeup.verification.loadState",
+          "wakeup.verification.loadHistory",
+          "wakeup.verification.deleteHistory",
+          "wakeup.getCliStatus",
+          "wakeup.updateRuntimeConfig",
+          "wakeup.getOverview",
+          "wakeup.getState",
+          "wakeup.saveState",
+          "wakeup.loadHistory",
+          "wakeup.clearHistory",
+          "wakeup.cancelScope",
+          "wakeup.releaseScope",
+          "settings.setLaunchOnSwitch",
+          "settings.setLocalAccessEntryVisible",
+          "modelProviders.testConnection",
+          "modelProviders.listModels",
+          "modelProviders.queryUsage",
+          "sessions.syncThreadsAcrossInstances",
+          "sessions.syncToInstance",
+          "sessions.visibilityRepairProviders.list",
+          "sessions.visibilityRepairInstances.list",
+          "sessions.visibilityRepair.run",
+          "sessions.list",
+          "sessions.tokenStats",
+          "sessions.moveToTrash",
+          "sessions.listTrash",
+          "sessions.restoreFromTrash",
+          "instances.store.get",
+          "instances.store.replace",
+          "instances.defaults",
+          "instances.list",
+          "instances.create",
+          "instances.update",
+          "instances.delete",
+          "instances.stop",
+          "instances.closeAll",
+          "instances.window.open",
+          "instances.quickConfig.get",
+          "instances.quickConfig.save",
+          "instances.configPath",
+          "instances.launchCommand.get",
+          "wakeup.trigger",
+          "wakeup.test",
+          "wakeup.runTask",
+          "wakeup.runEnabledTasks",
+          "wakeup.scheduler.syncState",
+          "wakeup.scheduler.runEnabledTasks",
+          "wakeup.scheduler.confirmTask",
+          "wakeup.scheduler.cancelTask",
+          "wakeup.scheduler.checkTimeouts",
+          "wakeup.verification.runBatch",
+          "instances.start"
+        ]
+      }
+    }
+  ]
+}
