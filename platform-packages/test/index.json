@@ -76,40 +76,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 11493238,
-          "sha256": "f968ec2e4d2dace6b155d7397966d67b1bfcd170c8c2515706686bc823182790"
+          "sha256": "d9a73de72745c639156a207a563ba0fa2188194f041f565562cb7664b5e3e71d"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 11945173,
-          "sha256": "602ac0140d9261025390eab4f3184db7237a5589d995b429761aeeafb93da53d"
+          "sha256": "c819e39f1e68518e391c384ce136a0d19fdf57891042af9a8ab0fc11976c2515"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 22132335,
-          "sha256": "883bdf8a6ed7bfae561ad702d16b4a4d0ca53c55e0a60882a696cf989fc6f189"
+          "sha256": "05a352b3cbfb14cadd76ae4442b102d3a0430fab6c7ce67e77d26f6bf865dbed"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 21702580,
-          "sha256": "cc1d8dd2a2d9c51463d6ae51b29e943c17d2f457d5684c381e7b5e1ddcd60948"
+          "sha256": "1f8df0748d3b46b8f63c19ecff8fdad2a5890b2b860f9759b9d818d87350356e"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 19691881,
-          "sha256": "69de05e17382f67922eee4913df1d01a73812759ceecd93f3a12db86a9bd8da9"
+          "downloadSizeBytes": 19691873,
+          "sha256": "b4a39b8e63fb3715f1790afbe4af694897b91df050e5de1343d571f2b0081a31"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 11493238,
-      "sha256": "f968ec2e4d2dace6b155d7397966d67b1bfcd170c8c2515706686bc823182790",
+      "sha256": "d9a73de72745c639156a207a563ba0fa2188194f041f565562cb7664b5e3e71d",
       "adapter": {
         "protocol": "http-json-v1",
         "entry": "adapter/macos/cockpit-antigravity-adapter",
@@ -264,40 +264,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 11496414,
-          "sha256": "9ce8c9cc8a0e479c1cfa92d37c1904aa8cd9cccc9b68dae45ea76291f0001425"
+          "sha256": "b0466ef793fcc1bead5571c1db7d8c31a99a553925306d3a11532dcf51fd3d5a"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 11956547,
-          "sha256": "910552aeaa7bab03f291035c6962d66506fd881d5bc31a64abf13d1e757c4305"
+          "sha256": "51293e82fe7739d175deadf6d9c3d7c038a8813090e4c5c27a70b55b7856dd6b"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 22137730,
-          "sha256": "9a31201a158f986a1181029b629b46ea21740af676b731f0734d112b10475e83"
+          "sha256": "2ae07509ea00cd4823c313604efae0370a7e4273135ecb093d43d838c791fb95"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 21711389,
-          "sha256": "35a79540181d0f1205ae5d68046af26223b19be90ee83b3ec9bb959a22ef323b"
+          "sha256": "0ff1edebb1e1956f6c2fbfdbc32afcfe2add9646c124ab614a14ed0b0fbef800"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 19691952,
-          "sha256": "8510c112729442c63e9e18843f8b84c7a9ea40202d0ce3ceb3b89a237fa99967"
+          "downloadSizeBytes": 19691949,
+          "sha256": "ce33ad7dd24b9788134361163d9eaf3d973c102b5b75aef8d517837e1de65502"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/antigravity_ide-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 11496414,
-      "sha256": "9ce8c9cc8a0e479c1cfa92d37c1904aa8cd9cccc9b68dae45ea76291f0001425",
+      "sha256": "b0466ef793fcc1bead5571c1db7d8c31a99a553925306d3a11532dcf51fd3d5a",
       "adapter": {
         "protocol": "http-json-v1",
         "entry": "adapter/macos/cockpit-antigravity-ide-adapter",
@@ -512,40 +512,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 7795999,
-          "sha256": "34c2676e3d6b98a957d581e843bf5ab129db7acb4477137fe79fd9c11dc2a0da"
+          "sha256": "43b324aa0cc8187c16e8a591654ef50329d91ad5373016c0111d208a1ff83d62"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 8185352,
-          "sha256": "6dadc396ada3d9acf30dd2d9afdfdd0c70e4d179dcb0c2d72452b47183252dcf"
+          "sha256": "c135dc551a904b0017ddef269262a97e90c16127d716988c39d0fb27b8c668c8"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 14338621,
-          "sha256": "8d0f5cf9a9a77c4efe5c3823a73df8e37b77270220e11d6714d991e99752955c"
+          "sha256": "08e677d847e10586a1d4aefed06ef8bfad3f4da802e8bfd75c2b97c6a6a0a1d8"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 13899568,
-          "sha256": "b5bb0cfd2c39e1dcc2d95ee1cbacee53b02fbfbee61ba25c38891fe5a33692a5"
+          "sha256": "453c4261660ee35099eafe67a4511875baced11167a129a7cbfe0b2d00a7ab98"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 13835552,
-          "sha256": "f608e7ec342047a81e95b8e97f7a5581c69bb4dd88e5b7cf7768a2404e43807e"
+          "downloadSizeBytes": 13835550,
+          "sha256": "e895cecdf27d947a0e2ff0004d866aa1aa24bca7b739c1ab9a4c2cca03ce25ec"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/claude_manager-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 7795999,
-      "sha256": "34c2676e3d6b98a957d581e843bf5ab129db7acb4477137fe79fd9c11dc2a0da"
+      "sha256": "43b324aa0cc8187c16e8a591654ef50329d91ad5373016c0111d208a1ff83d62"
     },
     {
       "id": "zed",
@@ -606,35 +606,35 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 6118155,
-          "sha256": "d7ff100f52683d44ec36817f5fae80cfe0f4ddad13d21d0635514fc7323fa124"
+          "sha256": "33bfa59edf8bd4729e5bc0b35f4d978e8e387e8f8bee8556eafd375a68ced47b"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6445887,
-          "sha256": "86353a5ea8e62fb81021d840c0a1789728321d3c58bd59336ff8b88fbfd91534"
+          "sha256": "e6c96496195f19528b638313daea145b90281758ec266b91791172c73a547da6"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11652261,
-          "sha256": "0f94a015826cdd9c67980e938ad705265e5eb968e23364404d1c37b91efea4cd"
+          "sha256": "dd4cfbb8714b6cd348b89128a6fac4e345a4fb95080c7f3655371a57442c5a3a"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11181739,
-          "sha256": "56ca3b83eae3198798c21d790983ae096c053364547d17485bb56b31c977b20f"
+          "sha256": "4ccbfacef9c6fbcb44ebe233e9dab123e1fcf184e74b4b3c70272d4f89d8d521"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 11034068,
-          "sha256": "8fccd031f4dd000858f2cd06076064200d4ec559905e6a0a863b0a4f64663817"
+          "downloadSizeBytes": 11034078,
+          "sha256": "a5c811a0d8b83217c9a4fa8e7d9d6f5bf7a005de74b53759a7bf44986dde6747"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/zed-0.26.7-macos-aarch64.zip",
@@ -685,7 +685,7 @@
         ],
         "nativeBoundaries": []
       },
-      "sha256": "d7ff100f52683d44ec36817f5fae80cfe0f4ddad13d21d0635514fc7323fa124"
+      "sha256": "33bfa59edf8bd4729e5bc0b35f4d978e8e387e8f8bee8556eafd375a68ced47b"
     },
     {
       "id": "kiro",
@@ -759,35 +759,35 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 6213206,
-          "sha256": "be2b68abd7dc2860ca894cb3574078202ea55cea60f31c30b0b5b3499a785e99"
+          "sha256": "ec25880153711e8a87f85587f32123d754519b885ec8ab8854fa7107ba0fce88"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6543727,
-          "sha256": "296e5d9c3a9adea296eb82c077e739d4b1dd98deae07ccafa7344f692217e55f"
+          "sha256": "7128385c6436d5bf984594fb68693787756ae356eb17e166767d6da0c8ddc4c5"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 12016533,
-          "sha256": "9e299c90c7f260af63fb70e63a062c3205f1d5b840d6d8b0f5f5d0aa70048fd1"
+          "sha256": "5e48ae31ddbf48f46993d5a6a6ea2ac492fa91b43053176eddd4c77ab3f05f95"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11538765,
-          "sha256": "97147721190d59acfc41e5ace5e1b31e129b182fd029a227e0f74e59548ef0e4"
+          "sha256": "816fb04b5a7ec4bec7eef7a631bc010e2f6bed7fed83a8ba57c813bc01ff6f1a"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 11349772,
-          "sha256": "da0a8d9317ab1e1966a24114b95eda69da248313a490d72106831c058dbedd6d"
+          "downloadSizeBytes": 11349776,
+          "sha256": "ed86538f5282d51c50046a8d759751386b460d8c16ae3f22109cfe169c1907ca"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/kiro-0.26.7-macos-aarch64.zip",
@@ -833,7 +833,7 @@
         ],
         "nativeBoundaries": []
       },
-      "sha256": "be2b68abd7dc2860ca894cb3574078202ea55cea60f31c30b0b5b3499a785e99"
+      "sha256": "ec25880153711e8a87f85587f32123d754519b885ec8ab8854fa7107ba0fce88"
     },
     {
       "id": "github-copilot",
@@ -904,35 +904,35 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 6101834,
-          "sha256": "53b2978e6fe7a0273593a68c2e3e6e87772f01aed03103b051b7d428532089b2"
+          "sha256": "d902745854ca1ebba98606a98b013d0150cf8b063e73b33f3ad6daebe0c34879"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6432622,
-          "sha256": "4ab2722a13edfa200973ea47fe4e411010b7647d0719ca450e8253ce0231e80b"
+          "sha256": "2dacc1138cdd3c7257e6069cc00af75033618d3883020ceb04d3896cad51c9fa"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11781893,
-          "sha256": "ced0c8aafd499195b2237330dd986ebf7e301b196426ca4b55cb3fa55eee5b02"
+          "sha256": "c15d6a3fa1f2a13d4c2ccb51e1a0ad934884fc717960143b993dc04208775bfc"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11298339,
-          "sha256": "3e2e847477d820856102023b050dc2244759341fc89fd57acbc1c50426abea1d"
+          "sha256": "e7cb52055715bdd6a001c5f3591c6bc9b2163ebfad84040c3a515adf8369b530"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 11125551,
-          "sha256": "b430538e270b9a4998a0bdd2e366658b3b2ebc9ee6fcf3cca6b35d4484c8f734"
+          "downloadSizeBytes": 11125556,
+          "sha256": "99e430e7c9f14056f300a386daad8572189212e504f91316efd440d3d0244b14"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/github-copilot-0.26.7-macos-aarch64.zip",
@@ -978,7 +978,7 @@
         ],
         "nativeBoundaries": []
       },
-      "sha256": "53b2978e6fe7a0273593a68c2e3e6e87772f01aed03103b051b7d428532089b2"
+      "sha256": "d902745854ca1ebba98606a98b013d0150cf8b063e73b33f3ad6daebe0c34879"
     },
     {
       "id": "windsurf",
@@ -1054,35 +1054,35 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 6194446,
-          "sha256": "f537ed4ad1c42b61b13a1b39070978598f33aa10e4d40591f0128222bf815d7d"
+          "sha256": "274576fe27f228bc180b8a97e2b14c18f5f624a1a2ba62c072a4315bf22cc946"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6522513,
-          "sha256": "b82e43ce2d164134ddd2f2686fd1dc5eccac059c13e4f0c2ef13162f33c9b06c"
+          "sha256": "045dda88259df5e96142b0ccae00fd196149733998dae393128b8e40186367a5"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11967312,
-          "sha256": "42c7b5eed43ac31eed2fc7a2d001ad17a19d01fc20b0eaa19536a9c4c5f2bea1"
+          "sha256": "82dcec97d7c0a419e897b73b68db3ba06a5d89a76cb6191dcea1f3a9dac2dcf9"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11487030,
-          "sha256": "8fb679668dccbf87be8408f25cb84000372d9f51b2c09b353d10e613a2d76d03"
+          "sha256": "46d009bec1b42afe9e1020d057fe5f5cc7c67efbf33230ad2123dc793a174e49"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-windows-x86_64.zip",
           "downloadSizeBytes": 11312723,
-          "sha256": "c470b40c28adb16f83da8d3e7caae22ce7d6f43ded6b91ddc39879778960cd1b"
+          "sha256": "64faad7faf8f5b44ebc32867e976442a261f346b8ccc4b4f8c86fdac30f3485b"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/windsurf-0.26.7-macos-aarch64.zip",
@@ -1129,7 +1129,7 @@
         ],
         "nativeBoundaries": []
       },
-      "sha256": "f537ed4ad1c42b61b13a1b39070978598f33aa10e4d40591f0128222bf815d7d"
+      "sha256": "274576fe27f228bc180b8a97e2b14c18f5f624a1a2ba62c072a4315bf22cc946"
     },
     {
       "id": "cursor",
@@ -1242,40 +1242,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 6145912,
-          "sha256": "7c2b6b28b7ba6147446b5c55178371c822e2081d46dad7e82b3c10b6a1abc008"
+          "sha256": "dc63e49cf30e025b364767fa22f503ebc3bc8607978ca451714f820b3564135e"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6469697,
-          "sha256": "6eaa078ff51d2ae44ab656a28466b1206d576e213fa9022397a583e44c53cb71"
+          "sha256": "b6efa239ff356ae618fc9c7a470d8a2ec1fe5935d15e4d8eea91cdfb487a2b37"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11699950,
-          "sha256": "6080547bdee1a882af7b8f887757ccda55318f52b8086659cbfcc5d907c6544a"
+          "sha256": "a20e8c3284595d0b5ac14e534e4b32025a60c86885e744e7f422d54c61504093"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11218446,
-          "sha256": "dca9f1634eb1745ddd5e0a0e9536f5182b083da1a7d6d495e7da4dc53a47030c"
+          "sha256": "2c8c85d61beb612e5c65d2e3e61b25004a2a9d3e9647ee5d98ea9938cfc932a2"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 11054243,
-          "sha256": "93634b985d24850c40c1c19859a49fdc3f586849777f2611429945507a762102"
+          "downloadSizeBytes": 11054249,
+          "sha256": "173468fd4d04d5659c4f31202a44654e3ed5cccfe5df1422de1c6df525a3b10b"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/cursor-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 6145912,
-      "sha256": "7c2b6b28b7ba6147446b5c55178371c822e2081d46dad7e82b3c10b6a1abc008"
+      "sha256": "dc63e49cf30e025b364767fa22f503ebc3bc8607978ca451714f820b3564135e"
     },
     {
       "id": "gemini",
@@ -1392,40 +1392,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 6100713,
-          "sha256": "8f0556d0eb5183a9cbb2372d3c580fb275695dbf1dd9e5fdaaa297db8f5a12ea"
+          "sha256": "b2e0c4635a270e0c19fe4e02d6ad836904e15f466cea138bffe190cc346ac8a7"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6412222,
-          "sha256": "4d4c92be9e6d203f4941d2778f6793aee60977ea97e95f88de2dc8686c886300"
+          "sha256": "eef6a447603055a96016dfda81597c4f9f138bd1cbf4123782a2898e2ab7ddec"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11663371,
-          "sha256": "d2174bb887fc216c756ba144bcfd453c3dc32d0b2cb4ba21cf499771fe7a9c5a"
+          "sha256": "e408ba8f8f1244ec7d4bae52191da41f9c72c4e1ad9e81fd4a106874e9f2e0cb"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11176663,
-          "sha256": "c749fdf6484c8a08e89a355602e265519ead0ef39c7027961ad191dd15569277"
+          "sha256": "678543e952562e61a8266dfbbddbdd7a493e6f8c1ff94db3e5dd117ed12ffedf"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 11015599,
-          "sha256": "8a8a032aabbfc7456db20597e93ea38e7a9226ba8b1b976308b10f52c6912fef"
+          "downloadSizeBytes": 11015605,
+          "sha256": "160d9f10676ffea54e524169fdb4930a9422a1b9844e5186596f3b7f4e4cb8e2"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/gemini-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 6100713,
-      "sha256": "8f0556d0eb5183a9cbb2372d3c580fb275695dbf1dd9e5fdaaa297db8f5a12ea"
+      "sha256": "b2e0c4635a270e0c19fe4e02d6ad836904e15f466cea138bffe190cc346ac8a7"
     },
     {
       "id": "trae",
@@ -1542,40 +1542,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 6353438,
-          "sha256": "0521e1c0706850d750557ffedb3e2f411db763be8a85b999c21f79209731a04b"
+          "sha256": "215d8d2c61db9cc21030682a7eb7d7ea57595eb7f8892e3901500be335675228"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6696677,
-          "sha256": "e6d665e34211fbbf17ab5952ec9a2315f1708edbfb1fc433fbd834a3ad1d6ad0"
+          "sha256": "10153a272fe93f0cb445e1407f6e7e51e752f691a769dbd8acda2d4f88aa7559"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 12324687,
-          "sha256": "0a6015aec4537f8ee92431cd869676855e101d7dfbe21e2ed9b6bdc57fa45abd"
+          "sha256": "ed96f3e9330bb28d74b382d02a6286f0863373f5570ca22144d96fa554ef7047"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11843489,
-          "sha256": "f38253ea4a52519e315592967ba5ff2ad6f92dedbccf6d357c33e82729a15a11"
+          "sha256": "0bcf3fe5675b53876190f5035932feb11e3f4fb532d85110bb0cf3bbb335a0a9"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 11511077,
-          "sha256": "7cfe00d25d7f4993d35b8f71604c98dcd434c8a4896546ba04dad924717efe1b"
+          "downloadSizeBytes": 11511068,
+          "sha256": "5cb3f4d953cf2d0024c232d93275f57bb86ed582504876ab3e8fa33897e036be"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/trae-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 6353438,
-      "sha256": "0521e1c0706850d750557ffedb3e2f411db763be8a85b999c21f79209731a04b"
+      "sha256": "215d8d2c61db9cc21030682a7eb7d7ea57595eb7f8892e3901500be335675228"
     },
     {
       "id": "qoder",
@@ -1647,35 +1647,35 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 5976817,
-          "sha256": "43270928087923d782acb907bfe0af770f852c7b1532685a0657e756d4d1760e"
+          "sha256": "46b2c254c0c5c2560bab4ab5c2a8b01b95b2df130c6d101da4bc0cc65e367415"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6298446,
-          "sha256": "2e449fd786dc99b79f4665b7fe3c0fd62873bd20c0e729604a8c906e0d124d5e"
+          "sha256": "77e6c5c2a5926e47b988f761820c5becdc7e0fd61c3f9ffff1466350b0de513b"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11528688,
-          "sha256": "790338b3ad75d687f60c3fc365a23d795ebfa63c8cd0bf622d5a16bb18710032"
+          "sha256": "1161e5dc93ee9ab63fa5aa5a3b0bcde2144828401572152d0d68621308c7eda6"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11046912,
-          "sha256": "2ca629930123776723e254aaf95796b0dd0aaf266864fb95075e6b64e8b50f02"
+          "sha256": "57bf12ef005b597d2d9c806d363b3c787916fb0a4b06a5ee0d2739ddddd9cda0"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 10880634,
-          "sha256": "76dd9437e2e0dae353e7fe39e477808317b624ede8e6366acb5c69f526562bbb"
+          "downloadSizeBytes": 10880639,
+          "sha256": "b3f537595766d26ab974ef5923c651728ffe8149dce80c9f35f4f8851cb9b22c"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/qoder-0.26.7-macos-aarch64.zip",
@@ -1721,7 +1721,7 @@
         ],
         "nativeBoundaries": []
       },
-      "sha256": "43270928087923d782acb907bfe0af770f852c7b1532685a0657e756d4d1760e"
+      "sha256": "46b2c254c0c5c2560bab4ab5c2a8b01b95b2df130c6d101da4bc0cc65e367415"
     },
     {
       "id": "codebuddy",
@@ -1836,40 +1836,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 5952888,
-          "sha256": "021cb4cf20caeeab0a7999f7978dabb4a2709477e64142e034d7c7201f3f22a5"
+          "sha256": "f18aa3ad4c5c7a39769806381a9e3a8512a218d30507beb0f055bca87a8b1e31"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6281955,
-          "sha256": "de0c0487defe8b9e7b2f5d02f5105d0338864b3fc52b65e073185031f1d6e070"
+          "sha256": "8670bab2aaaa6db713fd94585547ae2e79e968a49c98d25b241902a08885cffa"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11482622,
-          "sha256": "92c132a829f5cf6a8f9f0ef2e92b68065229fc758771527f4e9db1ad814b0ec5"
+          "sha256": "920501568c3686e1e519f3ca156ee083462d0f79e6aae77e9825522b93946ef1"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 10990024,
-          "sha256": "774fb590a0e75f821546c8c2526620a2b80f39813fcf7c332592f0933f0140f1"
+          "sha256": "66cbc71588d921fb16749e5e03083eff65fb4e7af8ffcbdabb068e479c0415db"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 10837797,
-          "sha256": "cbaecb5853706c76202f538dbaa36af0b701e36e7972f9a7eb5a2eb3b9b48b49"
+          "downloadSizeBytes": 10837796,
+          "sha256": "74c6ad0eac847fc9c255ab1c09f08a0e3de31197215ff81764fef70da0a80892"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 5952888,
-      "sha256": "021cb4cf20caeeab0a7999f7978dabb4a2709477e64142e034d7c7201f3f22a5"
+      "sha256": "f18aa3ad4c5c7a39769806381a9e3a8512a218d30507beb0f055bca87a8b1e31"
     },
     {
       "id": "codebuddy_cn",
@@ -1986,40 +1986,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 6003750,
-          "sha256": "f9646d157eb959948ef56662d97b5a969910aca5d29db29409d9c75d6d0f1405"
+          "sha256": "9ed5a977ea48d9cd4b44046c1c28edb886cf2849c43a79cc9cca125226768794"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6344803,
-          "sha256": "0465fbfd383a5c9c1bf548b3ae4b1a1bacd9882be389085845076784869ac55c"
+          "sha256": "1c273f6cd22560a4a6633ca29ff9ba62d17f4a07398b90e466eb7b39e6b50b0e"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11591745,
-          "sha256": "90471cab34f6ad5fe83a403fba5804e296baacd19c314c5dcf25dbc9af4f4f1b"
+          "sha256": "17f26378cb58f88771dea85d003fe9ead578534fa33760c9745bba4ba1b57142"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11104201,
-          "sha256": "e65da97fb0c8e16380f798da36f3928180aca64741f250a78ac61c15921f9fc4"
+          "sha256": "b7cc344bf9eb27ce37eb7896ef7df802e91f9a02668c01237ac261ef1adf9e19"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 10958928,
-          "sha256": "b546a41d82044b450440781428946e740202381f787c699ecb21781c44cbc662"
+          "downloadSizeBytes": 10958934,
+          "sha256": "61bfe2b0818b89b8cd1e1981c1c98b696cb92b0df71bc7a3e1f27d2eacfcc0ad"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codebuddy_cn-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 6003750,
-      "sha256": "f9646d157eb959948ef56662d97b5a969910aca5d29db29409d9c75d6d0f1405"
+      "sha256": "9ed5a977ea48d9cd4b44046c1c28edb886cf2849c43a79cc9cca125226768794"
     },
     {
       "id": "workbuddy",
@@ -2139,40 +2139,40 @@
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-macos-aarch64.zip",
           "downloadSizeBytes": 5991472,
-          "sha256": "0b29be52477d70ee88294d4efed1e9a26cabf95ec4cf354437330091c538dc26"
+          "sha256": "25e1a55f971281c88d74dbc34ccdfc0d782241e6ea78092755df358ad33882ff"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-macos-x86_64.zip",
           "downloadSizeBytes": 6324663,
-          "sha256": "cfa16739583b7b888fa95ae4d72ccffeed3d6ad7059ee23566e5aa20039ec77d"
+          "sha256": "04e557f3fdb5c97dae2661841e0de86e45dc9527fa13eb718fb68df4bd28f6c6"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-linux-x86_64.zip",
           "downloadSizeBytes": 11576294,
-          "sha256": "2764aa6d265dd1df295574019211fa8c402ae72dd6e7e325e510c126916ecdad"
+          "sha256": "e31c7585db8a2331d8399ffef632d627c1ddf7b915c0cdbdcc9ce826c285522b"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-linux-aarch64.zip",
           "downloadSizeBytes": 11095786,
-          "sha256": "c9b1d4580b04528ea6be28119615c63e580bc957f7b0a638557503b56712b881"
+          "sha256": "0fb01042070fc7c8c451396f8174ea134741ea8b45a7c409c5560c785ef52a1a"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-windows-x86_64.zip",
-          "downloadSizeBytes": 10951688,
-          "sha256": "c459ee09bfd890a1fd3f431be64eb707d6a4e9c2f9a2a8bf213cc9fe104c6731"
+          "downloadSizeBytes": 10951686,
+          "sha256": "efd2f105002bdb42d3548b9ff9332da3ca28b334f460547de2d05d72c45e5618"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/workbuddy-0.26.7-macos-aarch64.zip",
       "downloadSizeBytes": 5991472,
-      "sha256": "0b29be52477d70ee88294d4efed1e9a26cabf95ec4cf354437330091c538dc26"
+      "sha256": "25e1a55f971281c88d74dbc34ccdfc0d782241e6ea78092755df358ad33882ff"
     },
     {
       "id": "codex",
@@ -2271,41 +2271,41 @@
           "os": "macos",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-macos-aarch64.zip",
-          "downloadSizeBytes": 21704970,
-          "sha256": "afb6ae2e1a579ce38add4b41d1d35d4be0f1683d7018a0eef97c65e278f65b13"
+          "downloadSizeBytes": 21704833,
+          "sha256": "fcf3e87b4c5263019332ef972c75f7449758e6bb157f752808293bacb647e3d1"
         },
         {
           "os": "macos",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-macos-x86_64.zip",
-          "downloadSizeBytes": 23011982,
-          "sha256": "470464e4512206a0229d5ee3073f600149cf0afc0ef6ebfb353df706847a8c63"
+          "downloadSizeBytes": 23011972,
+          "sha256": "6e6748b1ed52f8522bfa69e12ac2054f12240ada399598b7f3a905550f7bca33"
         },
         {
           "os": "linux",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-linux-x86_64.zip",
-          "downloadSizeBytes": 43008991,
-          "sha256": "f43c5c10990b7912721a161b0dba3c44059930626e2768a6762e67b56299cc3b"
+          "downloadSizeBytes": 43008985,
+          "sha256": "13b8e1f8e5409516b5bb2fa76a8beb081017db2496a57ae4edf8142c344f3072"
         },
         {
           "os": "linux",
           "arch": "aarch64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-linux-aarch64.zip",
-          "downloadSizeBytes": 41810317,
-          "sha256": "2bb9b0509af6379a7e6f6c531db35dee0ebc9af6d06cbbdc7775f0eff6e567b5"
+          "downloadSizeBytes": 41810319,
+          "sha256": "fcb41a8b415be903134390d14e20fef368417c6dbf73081ca0c606d36f9e1b7f"
         },
         {
           "os": "windows",
           "arch": "x86_64",
           "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-windows-x86_64.zip",
           "downloadSizeBytes": 40808484,
-          "sha256": "62ad91e9daa736c73160d29454cd2504f5d07e3059c1d5bc73cd31431af5f679"
+          "sha256": "b9bbac7b7f9d3e9d37c48ef841f76d078c34fba829de3f240fa7f6011e45f0fb"
         }
       ],
       "downloadUrl": "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/platform-test/platform-packages/test/dist/codex-0.26.7-macos-aarch64.zip",
-      "downloadSizeBytes": 21704970,
-      "sha256": "afb6ae2e1a579ce38add4b41d1d35d4be0f1683d7018a0eef97c65e278f65b13",
+      "downloadSizeBytes": 21704833,
+      "sha256": "fcf3e87b4c5263019332ef972c75f7449758e6bb157f752808293bacb647e3d1",
       "adapter": {
         "protocol": "http-json-v1",
         "entry": "adapter/macos/cockpit-codex-adapter",
